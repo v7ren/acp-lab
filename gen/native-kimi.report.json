@@ -1,0 +1,108 @@
+{
+  "definition": "D:\\pm-research\\acp-lab\\gen\\native-kimi.toml",
+  "cli": "kimi",
+  "mock": false,
+  "driver": "acp",
+  "full_run": false,
+  "permission": null,
+  "init": {
+    "agentCapabilities": {
+      "loadSession": true,
+      "mcpCapabilities": {
+        "http": true,
+        "sse": false
+      },
+      "promptCapabilities": {
+        "audio": false,
+        "embeddedContext": false,
+        "image": true
+      },
+      "sessionCapabilities": {
+        "list": {}
+      }
+    },
+    "agentInfo": {
+      "name": "Kimi Code CLI",
+      "version": "1.14.0"
+    },
+    "authMethods": [
+      {
+        "_meta": {
+          "terminal-auth": {
+            "command": "C:\\Users\\Ren-pc\\.local\\bin\\kimi",
+            "args": [
+              "login"
+            ],
+            "label": "Kimi Code Login"
+          }
+        },
+        "description": "Run `kimi login` command in the terminal, then follow the instructions to finish login.",
+        "id": "login",
+        "name": "Login with Kimi account"
+      }
+    ],
+    "protocolVersion": 1
+  },
+  "counts": {
+    "PASS": 1,
+    "FAIL": 0,
+    "NOT CLAIMED": 0,
+    "NOT TESTED": 8
+  },
+  "probes": [
+    {
+      "name": "handshake",
+      "status": "PASS",
+      "detail": "result={'agentCapabilities': {'loadSession': True, 'mcpCapabilities': {'http': True, 'sse': False}, 'promptCapabilities': {'audio': False, 'embeddedContext': False, 'i",
+      "output_tail": ""
+    },
+    {
+      "name": "text",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "resume",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "tool_call",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "option",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "permission allow",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "permission deny",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "cancel",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "failure",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    }
+  ]
+}

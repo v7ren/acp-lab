@@ -1,0 +1,28 @@
+{
+  "name": "gptme",
+  "cli": "D:/pm-research/acp-lab/gptme-env/venv/Scripts/gptme.exe",
+  "mock": true,
+  "rounds": 6,
+  "mode": "shim",
+  "phase": "need_toml",
+  "round": 4,
+  "best_round": 1,
+  "best_pass": 1,
+  "history": [
+    {
+      "round": 1,
+      "pass": 1,
+      "fail": 3
+    },
+    {
+      "round": 2,
+      "pass": 0,
+      "fail": 4
+    },
+    {
+      "round": 3,
+      "pass": 0,
+      "fail": 4
+    }
+  ]
+}

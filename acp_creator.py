@@ -44,7 +44,7 @@ EXTRAS = [
 
 sys.path.insert(0, str(HERE))
 import check_def  # noqa: E402  (refusal rules live there, one copy)
-from gen_def import run_help  # noqa: E402
+from gen_def import resolve_cli, run_help  # noqa: E402
 
 
 def log(*parts):
@@ -356,6 +356,7 @@ def main():
     ap.add_argument("--rounds", type=int, default=6)
     ap.add_argument("--mock", action="store_true", help="grade with the local mock (see check_def.py)")
     args = ap.parse_args()
+    args.cli = resolve_cli(args.cli)
     if not re.fullmatch(r"[A-Za-z0-9_-]+", args.name):
         sys.exit("--name must be letters, digits, - or _")
     cli_tokens = args.cli.split()
@@ -371,6 +372,7 @@ def main():
         if st is None:  # first call: detect native ACP
             st = fresh_state(args)
             help_texts = [run_help(args.cli, h) for h in (args.help_args or ["--help"])]
+            help_texts.append(run_help(args.cli, "acp --help"))  # some agents hide the subcommand
             native, records = detect(cli_tokens, args.name, help_texts)
             (GEN / f"{args.name}.native.json").write_text(json.dumps(
                 {"cli": args.cli, "native": native and native["candidate"], "candidates": records}, indent=2),

@@ -1,0 +1,18 @@
+{
+  "cli": "C:/Users/Ren-pc/AppData/Local/Kiro-Cli/kiro-cli.EXE",
+  "native": null,
+  "candidates": [
+    {
+      "candidate": "C:/Users/Ren-pc/AppData/Local/Kiro-Cli/kiro-cli.EXE acp",
+      "argv": [
+        "C:\\Users\\Ren-pc\\AppData\\Local\\Kiro-Cli\\kiro-cli.EXE",
+        "acp"
+      ],
+      "handshake": "exited before replying",
+      "result": null,
+      "error": null,
+      "stdout_tail": "",
+      "stderr_tail": "error: home directory not found"
+    }
+  ]
+}

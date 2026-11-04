@@ -7,6 +7,7 @@ Usage:
 Writes gen/x.prompt.md (the guide, the CLI help, an example, the rules). Runs an agent only when
 --generator is given, and then only that command. The answer is expected at gen/x.toml.
 """
+import shutil
 import argparse
 import json
 import os
@@ -25,9 +26,15 @@ def read(name):
         return f.read()
 
 
+def resolve_cli(cli):
+    """Bare names may be .cmd shims on Windows; give the full path so no shell is needed."""
+    first, *rest = cli.split()
+    return " ".join([(shutil.which(first) or first).replace("\\", "/")] + rest)
+
+
 def run_help(cli, help_arg):
     """Run `<cli> <help_arg>` with no window and a timeout. Return its text, or why it failed."""
-    argv = cli.split() + help_arg.split()
+    argv = resolve_cli(cli).split() + help_arg.split()
     try:
         p = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
                            stdin=subprocess.DEVNULL, timeout=HELP_TIMEOUT, creationflags=NO_WINDOW)

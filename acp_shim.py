@@ -285,10 +285,11 @@ def run_text_turn(sid, rid, text):
             failed = first_fail(buf)
     else:
         kill_tree(proc)  # an error line means the agent is done with this turn
-    try:
-        proc.stdin.close()
-    except OSError:
-        pass
+    if proc.stdin:
+        try:
+            proc.stdin.close()
+        except OSError:
+            pass
     rc = proc.wait()
     timer.cancel()
     err_thread.join(5)
@@ -300,7 +301,7 @@ def run_text_turn(sid, rid, text):
         reply(rid, {"stopReason": "cancelled"})
     elif failed is not None:
         reply(rid, error={"code": -32603, "message": f"agent error: {failed[:500]}"})
-    elif rc == 0:
+    elif rc in SHIM.get("ok_exit_codes", [0]):
         reply(rid, {"stopReason": "end_turn"})
     else:
         tail = b"".join(err_tail).decode("utf-8", errors="replace")[-500:]

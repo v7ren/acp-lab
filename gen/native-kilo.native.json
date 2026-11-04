@@ -1,0 +1,48 @@
+{
+  "cli": "C:/Users/Ren-pc/AppData/Roaming/npm/kilo.CMD",
+  "native": "C:/Users/Ren-pc/AppData/Roaming/npm/kilo.CMD acp",
+  "candidates": [
+    {
+      "candidate": "C:/Users/Ren-pc/AppData/Roaming/npm/kilo.CMD acp",
+      "argv": [
+        "C:\\Users\\Ren-pc\\AppData\\Roaming\\npm\\kilo.CMD",
+        "acp"
+      ],
+      "handshake": "ok",
+      "result": {
+        "protocolVersion": 1,
+        "agentCapabilities": {
+          "loadSession": true,
+          "mcpCapabilities": {
+            "http": true,
+            "sse": true
+          },
+          "promptCapabilities": {
+            "embeddedContext": true,
+            "image": true
+          },
+          "sessionCapabilities": {
+            "close": {},
+            "fork": {},
+            "list": {},
+            "resume": {}
+          }
+        },
+        "authMethods": [
+          {
+            "description": "Run `kilo auth login` in the terminal",
+            "name": "Login with Kilo",
+            "id": "kilo-login"
+          }
+        ],
+        "agentInfo": {
+          "name": "Kilo",
+          "version": "7.8.8"
+        }
+      },
+      "error": null,
+      "stdout_tail": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":1,\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":true,\"sse\":true},\"promptCapabilities\":{\"embeddedContext\":true,\"image\":true},\"sessionCapabilities\":{\"close\":{},\"fork\":{},\"list\":{},\"resume\":{}}},\"authMethods\":[{\"description\":\"Run `kilo auth login` in the terminal\",\"name\":\"Login with Kilo\",\"id\":\"kilo-login\"}],\"agentInfo\":{\"name\":\"Kilo\",\"version\":\"7.8.8\"}}}",
+      "stderr_tail": ""
+    }
+  ]
+}

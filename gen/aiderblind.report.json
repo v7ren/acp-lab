@@ -2,18 +2,30 @@
   "definition": "D:\\pm-research\\acp-lab\\gen\\aiderblind.toml",
   "cli": "D:/pm-research/acp-lab/aider-env/venv/Scripts/aider.exe",
   "mock": true,
+  "driver": "text",
+  "full_run": true,
   "permission": "none",
+  "init": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": false
+    },
+    "_meta": {
+      "permission": "none"
+    }
+  },
   "counts": {
-    "PASS": 0,
-    "FAIL": 2,
-    "NOT CLAIMED": 6
+    "PASS": 2,
+    "FAIL": 0,
+    "NOT CLAIMED": 6,
+    "NOT TESTED": 0
   },
   "probes": [
     {
       "name": "text",
-      "status": "FAIL",
-      "detail": "stop=None err={'message': 'no reply to request 3 within 60s'}",
-      "output_tail": "\n    self._target(*self._args, **self._kwargs)\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\pm-research\\acp-lab\\acp_shim.py\", line 288, in run_text_turn\n    proc.stdin.close()\n    ^^^^^^^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'close'"
+      "status": "PASS",
+      "detail": "stop=end_turn err=None",
+      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with whole edit format\r\nGit repo: none\r\nRepo-map: disabled\r\nNote: in-chat filenames are always relative to the git working dir, not the \r\ncurrent working dir.\r\nCur working dir: D:\\pm-research\\acp-lab\\gen\\work-aiderblind\r\nGit working dir: D:\\pm-research\\acp-lab\r\n\r\npineapple\r\n\r\nTokens: 0 sent, 0 received.\r\n"
     },
     {
       "name": "resume",
@@ -47,9 +59,9 @@
     },
     {
       "name": "cancel",
-      "status": "FAIL",
-      "detail": "stop=None err={'code': -32005, 'message': 'busy'} pids=[40376] alive=[]",
-      "output_tail": "\n    self._target(*self._args, **self._kwargs)\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\pm-research\\acp-lab\\acp_shim.py\", line 288, in run_text_turn\n    proc.stdin.close()\n    ^^^^^^^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'close'"
+      "status": "PASS",
+      "detail": "stop=cancelled pids=[7508, 34800, 56936, 53556] all gone",
+      "output_tail": ""
     },
     {
       "name": "failure",

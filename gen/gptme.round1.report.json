@@ -1,0 +1,73 @@
+{
+  "definition": "D:\\pm-research\\acp-lab\\gen\\gptme.toml",
+  "cli": "D:/pm-research/acp-lab/gptme-env/venv/Scripts/gptme.exe",
+  "mock": true,
+  "driver": "rule",
+  "full_run": true,
+  "permission": "none",
+  "init": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": false
+    },
+    "_meta": {
+      "permission": "none"
+    }
+  },
+  "counts": {
+    "PASS": 1,
+    "FAIL": 3,
+    "NOT CLAIMED": 4,
+    "NOT TESTED": 0
+  },
+  "probes": [
+    {
+      "name": "text",
+      "status": "FAIL",
+      "detail": "stop=None err={'code': -32603, 'message': 'agent exited without done'}",
+      "output_tail": "pineapple\n--- agent stdout (last lines as received) ---\n{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"protocolVersion\": 1, \"agentCapabilities\": {\"loadSession\": false}, \"_meta\": {\"permission\": \"none\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 2, \"result\": {\"sessionId\": \"sess_89cc2e33fc33\", \"configOptions\": [{\"id\": \"model\", \"name\": \"Model\", \"category\": \"model\", \"type\": \"select\", \"currentValue\": \"local/mock\", \"options\": [{\"value\": \"local/mock\", \"name\": \"local/mock\"}]}]}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_89cc2e33fc33\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"pineapple\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 3, \"error\": {\"code\": -32603, \"message\": \"agent exited without done\"}}\n--- shim and agent stderr ---\n\u00b7 stdin is not a TTY and prompts provided, switching to non-interactive mode\n\u00b7 Using user configuration from ~\\.config\\gptme\\config.toml\n\u00b7 Context too short for LLM naming (49 chars < 50), using random name fallback\n\u00b7 ERROR    Fatal error occurred\n\u00b7 ERROR    [Errno 9] Bad file descriptor\n\u00b7 ERROR      at\n           D:\\pm-research\\acp-lab\\gptme-env\\venv\\Lib\\site-packages\\gptme\\logman\n           ager\\manager.py:875 in write"
+    },
+    {
+      "name": "resume",
+      "status": "FAIL",
+      "detail": "stop=None err={'code': -32603, 'message': 'agent exited without done'} text='I do not know'",
+      "output_tail": "I do not know\n--- agent stdout (last lines as received) ---\n{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"protocolVersion\": 1, \"agentCapabilities\": {\"loadSession\": false}, \"_meta\": {\"permission\": \"none\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 2, \"result\": {\"sessionId\": \"sess_89cc2e33fc33\", \"configOptions\": [{\"id\": \"model\", \"name\": \"Model\", \"category\": \"model\", \"type\": \"select\", \"currentValue\": \"local/mock\", \"options\": [{\"value\": \"local/mock\", \"name\": \"local/mock\"}]}]}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_89cc2e33fc33\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"pineapple\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 3, \"error\": {\"code\": -32603, \"message\": \"agent exited without done\"}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_89cc2e33fc33\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"I do not know\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 4, \"error\": {\"code\": -32603, \"message\": \"agent exited without done\"}}\n--- shim and agent stderr ---\n\u00b7 Skipping all confirmation prompts.\n\u00b7 stdin is not a TTY and prompts provided, switching to non-interactive mode\n\u00b7 Using user configuration from ~\\.config\\gptme\\config.toml\n\u00b7 ERROR    Fatal error occurred\n\u00b7 ERROR    [Errno 9] Bad file descriptor\n\u00b7 ERROR      at\n           D:\\pm-research\\acp-lab\\gptme-env\\venv\\Lib\\site-packages\\gptme\\logman\n           ager\\manager.py:875 in write"
+    },
+    {
+      "name": "tool_call",
+      "status": "NOT CLAIMED",
+      "detail": "no tool rule or text_rule in the definition",
+      "output_tail": ""
+    },
+    {
+      "name": "option model",
+      "status": "FAIL",
+      "detail": "values=['local/mock'] local/mock: set=ok stop=None err={'code': -32603, 'message': 'agent exited without done'}",
+      "output_tail": "\", \"id\": 5, \"result\": {\"configOptions\": [{\"id\": \"model\", \"name\": \"Model\", \"category\": \"model\", \"type\": \"select\", \"currentValue\": \"local/mock\", \"options\": [{\"value\": \"local/mock\", \"name\": \"local/mock\"}]}]}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_89cc2e33fc33\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"pineapple\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 6, \"error\": {\"code\": -32603, \"message\": \"agent exited without done\"}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_89cc2e33fc33\", \"update\": {\"sessionUpdate\": \"config_option_update\", \"configOptions\": [{\"id\": \"model\", \"name\": \"Model\", \"category\": \"model\", \"type\": \"select\", \"currentValue\": \"local/mock\", \"options\": [{\"value\": \"local/mock\", \"name\": \"local/mock\"}]}]}}}\n{\"jsonrpc\": \"2.0\", \"id\": 7, \"result\": {\"configOptions\": [{\"id\": \"model\", \"name\": \"Model\", \"category\": \"model\", \"type\": \"select\", \"currentValue\": \"local/mock\", \"options\": [{\"value\": \"local/mock\", \"name\": \"local/mock\"}]}]}}\n--- shim and agent stderr ---\n\u00b7 stdin is not a TTY and prompts provided, switching to non-interactive mode\n\u00b7 Using user configuration from ~\\.config\\gptme\\config.toml\n\u00b7 Context too short for LLM naming (49 chars < 50), using random name fallback\n\u00b7 ERROR    Fatal error occurred\n\u00b7 ERROR    [Errno 9] Bad file descriptor\n\u00b7 ERROR      at\n           D:\\pm-research\\acp-lab\\gptme-env\\venv\\Lib\\site-packages\\gptme\\logman\n           ager\\manager.py:875 in write"
+    },
+    {
+      "name": "permission allow",
+      "status": "NOT CLAIMED",
+      "detail": "permission is 'none', not 'ask'",
+      "output_tail": ""
+    },
+    {
+      "name": "permission deny",
+      "status": "NOT CLAIMED",
+      "detail": "permission is 'none', not 'ask'",
+      "output_tail": ""
+    },
+    {
+      "name": "cancel",
+      "status": "PASS",
+      "detail": "stop=cancelled pids=[62748, 100448, 136908, 142716] all gone",
+      "output_tail": ""
+    },
+    {
+      "name": "failure",
+      "status": "NOT CLAIMED",
+      "detail": "no fail_rule in the definition",
+      "output_tail": ""
+    }
+  ]
+}

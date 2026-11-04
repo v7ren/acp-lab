@@ -1,0 +1,12 @@
+{
+  "name": "native-kiro-cli",
+  "cli": "C:/Users/Ren-pc/AppData/Local/Kiro-Cli/kiro-cli.EXE",
+  "mock": false,
+  "rounds": 6,
+  "mode": "shim",
+  "phase": "need_toml",
+  "round": 1,
+  "best_round": null,
+  "best_pass": null,
+  "history": []
+}

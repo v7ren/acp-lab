@@ -1,0 +1,30 @@
+[agent]
+id = "gptme"
+label = "gptme (PyPI, lab)"
+
+[shim]
+argv = ["D:/pm-research/acp-lab/gptme-env/venv/Scripts/gptme.exe", "-n", "--output-format", "json", "--workspace", "{cwd}", "--no-workspace", "--tool-format", "markdown"]
+prompt_args = ["{prompt}"]
+resume_args = ["--resume"]
+permission = "none"
+
+[shim.env]
+GPTME_TELEMETRY_ENABLED = "false"
+GPTME_CHECK_UPDATES = "false"
+
+[[shim.rule]]
+when = {type = "message", role = "assistant"}
+emit = "text"
+text = "content"
+
+[[shim.rule]]
+when = {type = "message", role = "assistant", content = "__never__"}
+emit = "done"
+
+[[shim.option]]
+id = "model"
+name = "Model"
+category = "model"
+values = ["local/mock"]
+default = "local/mock"
+args = ["-m", "{value}"]

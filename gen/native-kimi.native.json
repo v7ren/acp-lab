@@ -1,0 +1,55 @@
+{
+  "cli": "kimi",
+  "native": "kimi acp",
+  "candidates": [
+    {
+      "candidate": "kimi acp",
+      "argv": [
+        "kimi",
+        "acp"
+      ],
+      "handshake": "ok",
+      "result": {
+        "agentCapabilities": {
+          "loadSession": true,
+          "mcpCapabilities": {
+            "http": true,
+            "sse": false
+          },
+          "promptCapabilities": {
+            "audio": false,
+            "embeddedContext": false,
+            "image": true
+          },
+          "sessionCapabilities": {
+            "list": {}
+          }
+        },
+        "agentInfo": {
+          "name": "Kimi Code CLI",
+          "version": "1.14.0"
+        },
+        "authMethods": [
+          {
+            "_meta": {
+              "terminal-auth": {
+                "command": "C:\\Users\\Ren-pc\\.local\\bin\\kimi",
+                "args": [
+                  "login"
+                ],
+                "label": "Kimi Code Login"
+              }
+            },
+            "description": "Run `kimi login` command in the terminal, then follow the instructions to finish login.",
+            "id": "login",
+            "name": "Login with Kimi account"
+          }
+        ],
+        "protocolVersion": 1
+      },
+      "error": null,
+      "stdout_tail": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":true,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":false,\"image\":true},\"sessionCapabilities\":{\"list\":{}}},\"agentInfo\":{\"name\":\"Kimi Code CLI\",\"version\":\"1.14.0\"},\"authMethods\":[{\"_meta\":{\"terminal-auth\":{\"command\":\"C:\\\\Users\\\\Ren-pc\\\\.local\\\\bin\\\\kimi\",\"args\":[\"login\"],\"label\":\"Kimi Code Login\"}},\"description\":\"Run `kimi login` command in the terminal, then follow the instructions to finish login.\",\"id\":\"login\",\"name\":\"Login with Kimi account\"}],\"protocolVersion\":1}}",
+      "stderr_tail": ""
+    }
+  ]
+}

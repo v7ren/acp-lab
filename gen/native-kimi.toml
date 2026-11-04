@@ -1,0 +1,7 @@
+[agent]
+id = "native-kimi"
+label = "native-kimi (native ACP, found by acp_creator)"
+
+[shim]
+driver = "acp"
+argv = ["kimi", "acp"]

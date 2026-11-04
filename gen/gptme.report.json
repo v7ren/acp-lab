@@ -1,0 +1,73 @@
+{
+  "definition": "D:\\pm-research\\acp-lab\\gen\\gptme.toml",
+  "cli": "D:/pm-research/acp-lab/gptme-env/venv/Scripts/gptme.exe",
+  "mock": true,
+  "driver": "text",
+  "full_run": true,
+  "permission": "none",
+  "init": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": false
+    },
+    "_meta": {
+      "permission": "none"
+    }
+  },
+  "counts": {
+    "PASS": 0,
+    "FAIL": 4,
+    "NOT CLAIMED": 4,
+    "NOT TESTED": 0
+  },
+  "probes": [
+    {
+      "name": "text",
+      "status": "FAIL",
+      "detail": "stop=None err={'message': \"no reply to request 3 within 60s. HINT: output stopped after 'Goodbye! (resume with: gptme --name 2026-11-04-skipping-orange-starfish)'\"}",
+      "output_tail": "}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"eap\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"ple\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"                                                                               \"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\\nGoodbye! (resume with: gptme --name 2026-11-04-skipping-orange-starfish)\\r\\n\"}}}}\n--- shim and agent stderr ---\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"C:\\Program Files\\Python314\\Lib\\threading.py\", line 1023, in run\n    self._target(*self._args, **self._kwargs)\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\pm-research\\acp-lab\\acp_shim.py\", line 289, in run_text_turn\n    proc.stdin.close()\n    ^^^^^^^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'close'"
+    },
+    {
+      "name": "resume",
+      "status": "FAIL",
+      "detail": "stop=None err={'code': -32005, 'message': 'busy'} text=''",
+      "output_tail": "\"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"eap\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"ple\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"                                                                               \"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\\nGoodbye! (resume with: gptme --name 2026-11-04-skipping-orange-starfish)\\r\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 4, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n--- shim and agent stderr ---\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"C:\\Program Files\\Python314\\Lib\\threading.py\", line 1023, in run\n    self._target(*self._args, **self._kwargs)\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\pm-research\\acp-lab\\acp_shim.py\", line 289, in run_text_turn\n    proc.stdin.close()\n    ^^^^^^^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'close'"
+    },
+    {
+      "name": "tool_call",
+      "status": "NOT CLAIMED",
+      "detail": "no tool rule or text_rule in the definition",
+      "output_tail": ""
+    },
+    {
+      "name": "option model",
+      "status": "FAIL",
+      "detail": "values=['local/mock'] local/mock: set={'code': -32005, 'message': 'busy'} stop=None err={'code': -32005, 'message': 'busy'}",
+      "output_tail": "session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"ple\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"                                                                               \"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\\nGoodbye! (resume with: gptme --name 2026-11-04-skipping-orange-starfish)\\r\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 4, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n{\"jsonrpc\": \"2.0\", \"id\": 5, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n{\"jsonrpc\": \"2.0\", \"id\": 6, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n--- shim and agent stderr ---\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"C:\\Program Files\\Python314\\Lib\\threading.py\", line 1023, in run\n    self._target(*self._args, **self._kwargs)\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\pm-research\\acp-lab\\acp_shim.py\", line 289, in run_text_turn\n    proc.stdin.close()\n    ^^^^^^^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'close'"
+    },
+    {
+      "name": "permission allow",
+      "status": "NOT CLAIMED",
+      "detail": "permission is 'none', not 'ask'",
+      "output_tail": ""
+    },
+    {
+      "name": "permission deny",
+      "status": "NOT CLAIMED",
+      "detail": "permission is 'none', not 'ask'",
+      "output_tail": ""
+    },
+    {
+      "name": "cancel",
+      "status": "FAIL",
+      "detail": "stop=None err={'code': -32005, 'message': 'busy'} pids=[138388] alive=[]",
+      "output_tail": "sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"ple\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"                                                                               \"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\\nGoodbye! (resume with: gptme --name 2026-11-04-skipping-orange-starfish)\\r\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 4, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n{\"jsonrpc\": \"2.0\", \"id\": 5, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n{\"jsonrpc\": \"2.0\", \"id\": 6, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n{\"jsonrpc\": \"2.0\", \"id\": 7, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n--- shim and agent stderr ---\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"C:\\Program Files\\Python314\\Lib\\threading.py\", line 1023, in run\n    self._target(*self._args, **self._kwargs)\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\pm-research\\acp-lab\\acp_shim.py\", line 289, in run_text_turn\n    proc.stdin.close()\n    ^^^^^^^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'close'"
+    },
+    {
+      "name": "failure",
+      "status": "NOT CLAIMED",
+      "detail": "no fail_rule in the definition",
+      "output_tail": ""
+    }
+  ]
+}

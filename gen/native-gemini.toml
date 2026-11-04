@@ -1,0 +1,7 @@
+[agent]
+id = "native-gemini"
+label = "native-gemini (native ACP, found by acp_creator)"
+
+[shim]
+driver = "acp"
+argv = ["C:\\Users\\Ren-pc\\AppData\\Roaming\\npm\\gemini.CMD", "--acp"]

@@ -1,0 +1,101 @@
+{
+  "definition": "D:\\pm-research\\acp-lab\\gen\\native-kilo.toml",
+  "cli": "C:/Users/Ren-pc/AppData/Roaming/npm/kilo.CMD",
+  "mock": false,
+  "driver": "acp",
+  "full_run": false,
+  "permission": null,
+  "init": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": true,
+      "mcpCapabilities": {
+        "http": true,
+        "sse": true
+      },
+      "promptCapabilities": {
+        "embeddedContext": true,
+        "image": true
+      },
+      "sessionCapabilities": {
+        "close": {},
+        "fork": {},
+        "list": {},
+        "resume": {}
+      }
+    },
+    "authMethods": [
+      {
+        "description": "Run `kilo auth login` in the terminal",
+        "name": "Login with Kilo",
+        "id": "kilo-login"
+      }
+    ],
+    "agentInfo": {
+      "name": "Kilo",
+      "version": "7.8.8"
+    }
+  },
+  "counts": {
+    "PASS": 1,
+    "FAIL": 0,
+    "NOT CLAIMED": 0,
+    "NOT TESTED": 8
+  },
+  "probes": [
+    {
+      "name": "handshake",
+      "status": "PASS",
+      "detail": "result={'protocolVersion': 1, 'agentCapabilities': {'loadSession': True, 'mcpCapabilities': {'http': True, 'sse': True}, 'promptCapabilities': {'embeddedContext': True",
+      "output_tail": ""
+    },
+    {
+      "name": "text",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "resume",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "tool_call",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "option",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "permission allow",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "permission deny",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "cancel",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    },
+    {
+      "name": "failure",
+      "status": "NOT TESTED",
+      "detail": "real agent: only the handshake ran (needs login)",
+      "output_tail": ""
+    }
+  ]
+}
