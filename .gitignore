@@ -1,0 +1,6 @@
+aider-env/
+*-env/
+__pycache__/
+gen/work-*/
+aider-work/
+aider-results.txt

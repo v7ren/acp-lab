@@ -1,0 +1,40 @@
+[agent]
+id = "fake"
+label = "Fake agent (lab only)"
+
+[shim]
+argv = ["python", "{dir}/fake_agent.py"]
+resume_args = ["--resume", "{session}"]
+
+[[shim.rule]]
+when = {type = "session"}
+emit = "session_id"
+id = "id"
+
+[[shim.rule]]
+when = {type = "delta"}
+emit = "text"
+text = "text"
+
+[[shim.rule]]
+when = {type = "tool_start"}
+emit = "tool_start"
+id = "id"
+name = "name"
+input = "input"
+
+[[shim.rule]]
+when = {type = "tool_end"}
+emit = "tool_end"
+id = "id"
+output = "output"
+
+[[shim.rule]]
+when = {type = "ask"}
+emit = "ask"
+id = "id"
+question = "question"
+
+[[shim.rule]]
+when = {type = "done"}
+emit = "done"

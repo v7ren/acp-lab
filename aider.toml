@@ -1,0 +1,62 @@
+# Lab definition for the aider CLI, text driver. Lab only. Model comes from the parent env (AIDER_MODEL); key too, never this file.
+[agent]
+id = "aider"
+label = "Aider (lab)"
+
+[shim]
+driver = "text"
+permission = "ask"
+argv = ["{dir}/aider-env/venv/Scripts/aider.exe", "--no-pretty", "--stream", "--no-git",
+        "--no-auto-commits", "--no-analytics", "--no-check-update", "--no-show-model-warnings",
+        "--no-detect-urls", "--no-browser", "--map-tokens", "0", "--no-check-model-accepts-settings",
+        "--chat-history-file", "{cwd}/chat.md", "--input-history-file", "{cwd}/input.txt"]
+prompt_args = ["--message", "{prompt}"]
+resume_args = ["--restore-chat-history"]
+
+[shim.env]
+PYTHONUNBUFFERED = "1"
+PYTHONIOENCODING = "utf-8"
+AIDER_CHECK_UPDATE = "false"
+AIDER_EDIT_FORMAT = "diff"  # SEARCH/REPLACE blocks, as the lab expects
+LITELLM_LOCAL_MODEL_COST_MAP = "True"
+
+[[shim.option]]
+id = "model"
+name = "Model"
+category = "model"
+default = "{env:AIDER_MODEL}"
+values = ["{env:AIDER_MODEL}", "{env:AIDER_MODEL_2}"]
+args = ["--model", "{value}"]
+
+[[shim.option]]
+id = "effort"
+name = "Reasoning effort"
+category = "thought_level"
+default = "default"
+values = ["default", "low", "medium", "high"]
+args = ["--reasoning-effort", "{value}"]
+skip = "default"  # no args at all for this value
+
+[[shim.option]]
+id = "mode"
+name = "Mode"
+category = "mode"
+default = "code"
+values = ["code", "ask", "architect"]
+args = ["--chat-mode", "{value}"]
+map = { code = "diff" }  # aider has no chat mode named code; "diff" is its code-editing format
+
+# Prompt text as aider 0.86 prints it when it has no console: io.py confirm_ask, input(question).
+[[shim.ask_rule]]
+match = '\(Y\)es/\(N\)o.*\[(Yes|No)\]: ?$'
+answer_yes = "y\n"
+answer_no = "n\n"
+
+# Errors that come out with exit code 0 still end the prompt as a JSON-RPC error.
+[[shim.fail_rule]]
+match = 'AuthenticationError|Error code: 401|invalid_api_key|Incorrect API key'
+
+[[shim.text_rule]]
+match = 'Applied edit to (.+?)\s*$'
+name = "edit {1}"
+input = {path = "{1}"}

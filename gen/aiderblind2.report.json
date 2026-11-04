@@ -1,0 +1,61 @@
+{
+  "definition": "D:\\pm-research\\acp-lab\\gen\\aiderblind2.toml",
+  "cli": "D:/pm-research/acp-lab/aider-env/venv/Scripts/aider.exe",
+  "mock": true,
+  "permission": "none",
+  "counts": {
+    "PASS": 0,
+    "FAIL": 2,
+    "NOT CLAIMED": 6
+  },
+  "probes": [
+    {
+      "name": "text",
+      "status": "FAIL",
+      "detail": "stop=None err={'message': 'no reply to request 3 within 60s'}",
+      "output_tail": "\n    self._target(*self._args, **self._kwargs)\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\pm-research\\acp-lab\\acp_shim.py\", line 288, in run_text_turn\n    proc.stdin.close()\n    ^^^^^^^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'close'"
+    },
+    {
+      "name": "resume",
+      "status": "NOT CLAIMED",
+      "detail": "no resume_args in the definition",
+      "output_tail": ""
+    },
+    {
+      "name": "tool_call",
+      "status": "NOT CLAIMED",
+      "detail": "no tool rule or text_rule in the definition",
+      "output_tail": ""
+    },
+    {
+      "name": "option",
+      "status": "NOT CLAIMED",
+      "detail": "no [[shim.option]] in the definition",
+      "output_tail": ""
+    },
+    {
+      "name": "permission allow",
+      "status": "NOT CLAIMED",
+      "detail": "permission is 'none', not 'ask'",
+      "output_tail": ""
+    },
+    {
+      "name": "permission deny",
+      "status": "NOT CLAIMED",
+      "detail": "permission is 'none', not 'ask'",
+      "output_tail": ""
+    },
+    {
+      "name": "cancel",
+      "status": "FAIL",
+      "detail": "stop=None err={'code': -32005, 'message': 'busy'} pids=[30612] alive=[]",
+      "output_tail": "\n    self._target(*self._args, **self._kwargs)\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\pm-research\\acp-lab\\acp_shim.py\", line 288, in run_text_turn\n    proc.stdin.close()\n    ^^^^^^^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'close'"
+    },
+    {
+      "name": "failure",
+      "status": "NOT CLAIMED",
+      "detail": "no fail_rule in the definition",
+      "output_tail": ""
+    }
+  ]
+}

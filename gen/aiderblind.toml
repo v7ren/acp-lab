@@ -1,0 +1,25 @@
+[agent]
+id = "aiderblind"
+label = "Aider (blind, no claims beyond argv)"
+
+[shim]
+driver = "text"
+permission = "none"
+argv = [
+  "D:/pm-research/acp-lab/aider-env/venv/Scripts/aider.exe",
+  "--no-check-update",
+  "--no-pretty",
+  "--no-stream",
+  "--no-fancy-input",
+  "--no-detect-urls",
+  "--no-suggest-shell-commands",
+  "--no-show-model-warnings",
+  "--no-analytics",
+  "--disable-playwright",
+  "--no-git",
+  "--yes-always",
+]
+prompt_args = ["--message", "{prompt}"]
+
+[shim.env]
+PYTHONUNBUFFERED = "1"

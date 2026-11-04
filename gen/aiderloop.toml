@@ -1,0 +1,52 @@
+[agent]
+id = "aider-loop"
+label = "Aider (text driver, shim generated from help)"
+
+[shim]
+driver = "text"
+permission = "ask"
+argv = ["D:/pm-research/acp-lab/aider-env/venv/Scripts/aider.exe", "--no-git", "--no-pretty", "--no-stream", "--no-auto-commits", "--no-check-update", "--no-show-release-notes", "--no-analytics", "--no-suggest-shell-commands", "--no-show-model-warnings", "--no-check-model-accepts-settings", "--no-fancy-input", "--no-multiline", "--chat-history-file", "{cwd}/.aider.chat.history.md", "--input-history-file", "{cwd}/.aider.input.history"]
+prompt_args = ["--message", "{prompt}"]
+resume_args = ["--restore-chat-history"]
+
+[shim.env]
+AIDER_CHECK_UPDATE = "false"
+PYTHONUNBUFFERED = "1"
+PYTHONDONTWRITEBYTECODE = "1"
+
+[[shim.ask_rule]]
+match = '\(Y\)es/\(N\)o.*\s*$'
+answer_yes = "y\n"
+answer_no = "n\n"
+
+[[shim.fail_rule]]
+match = 'AuthenticationError|^Traceback|^Error:'
+
+[[shim.text_rule]]
+match = 'Applied edit to (.+?)\s*$'
+name = "edit {1}"
+input = {path = "{1}"}
+
+[[shim.option]]
+id = "model"
+name = "Model"
+category = "model"
+values = ["{env:AIDER_MODEL}", "{env:AIDER_MODEL_2}"]
+default = "{env:AIDER_MODEL}"
+args = ["--model", "{value}"]
+
+[[shim.option]]
+id = "effort"
+name = "Effort"
+category = "thought_level"
+values = ["low", "medium", "high"]
+default = "medium"
+args = ["--reasoning-effort", "{value}"]
+
+[[shim.option]]
+id = "mode"
+name = "Mode"
+category = "mode"
+values = ["diff", "whole"]
+default = "diff"
+args = ["--edit-format", "{value}"]

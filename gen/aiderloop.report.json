@@ -1,0 +1,73 @@
+{
+  "definition": "D:\\pm-research\\acp-lab\\gen\\aiderloop.toml",
+  "cli": "D:/pm-research/acp-lab/aider-env/venv/Scripts/aider.exe",
+  "mock": true,
+  "permission": "ask",
+  "counts": {
+    "PASS": 10,
+    "FAIL": 0,
+    "NOT CLAIMED": 0
+  },
+  "probes": [
+    {
+      "name": "text",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None",
+      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\n\r\npineapple\r\n\r\nTokens: 0 sent, 0 received.\r\n"
+    },
+    {
+      "name": "resume",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None text='\\r\\nAider v0.86.2\\r\\nModel: openai/mock with diff edit format, r'",
+      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\n\r\npineapple\r\n\r\nTokens: 0 sent, 0 received.\r\n"
+    },
+    {
+      "name": "tool_call",
+      "status": "PASS",
+      "detail": "content='hi' tool_calls=1 stop=end_turn",
+      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\n\r\nhello.txt\r\n<<<<<<< SEARCH\r\n=======\r\nhi\r\n>>>>>>> REPLACE\r\n\r\nTokens: 0 sent, 0 received.\r\n\r\nhello.txt\r\nCreate new file? (Y)es/(N)o [Yes]: Applied edit to hello.txt\r\n"
+    },
+    {
+      "name": "option model",
+      "status": "PASS",
+      "detail": "values=['openai/mock', 'openai/mock-b'] every turn ended",
+      "output_tail": ""
+    },
+    {
+      "name": "option effort",
+      "status": "PASS",
+      "detail": "values=['low', 'medium', 'high'] every turn ended",
+      "output_tail": ""
+    },
+    {
+      "name": "option mode",
+      "status": "PASS",
+      "detail": "values=['diff', 'whole'] every turn ended",
+      "output_tail": ""
+    },
+    {
+      "name": "permission allow",
+      "status": "PASS",
+      "detail": "content='hi' asked=1",
+      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\n\r\nhello.txt\r\n<<<<<<< SEARCH\r\n=======\r\nhi\r\n>>>>>>> REPLACE\r\n\r\nTokens: 0 sent, 0 received.\r\n\r\nhello.txt\r\nCreate new file? (Y)es/(N)o [Yes]: Applied edit to hello.txt\r\n"
+    },
+    {
+      "name": "permission deny",
+      "status": "PASS",
+      "detail": "file exists=False asked=1",
+      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\n\r\nhello.txt\r\n<<<<<<< SEARCH\r\n=======\r\nhi\r\n>>>>>>> REPLACE\r\n\r\nTokens: 0 sent, 0 received.\r\n\r\nhello.txt\r\nCreate new file? (Y)es/(N)o [Yes]: Skipping edits to hello.txt\r\n"
+    },
+    {
+      "name": "cancel",
+      "status": "PASS",
+      "detail": "stop=cancelled pids=[82248, 129864, 130740, 101184] all gone",
+      "output_tail": ""
+    },
+    {
+      "name": "failure",
+      "status": "PASS",
+      "detail": "stop=None error='agent error: litellm.AuthenticationError: AuthenticationError: OpenAIException - Incorrect '",
+      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\n\r\nlitellm.AuthenticationError: AuthenticationError: OpenAIException - Incorrect \r\nAPI key provided: lab-dummy-key\r\n"
+    }
+  ]
+}
