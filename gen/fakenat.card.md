@@ -1,6 +1,6 @@
 # fakenat: ACP card
 
-- Source CLI: `python fake_native_agent.py`
+- Source CLI: `C:/Program Files/Python314/python.EXE fake_native_agent.py`
 - Mode: **native ACP**. The CLI speaks ACP itself; the shim only relays it.
 - Rounds used: 0 of 6
 - Definition: `gen/fakenat.toml`
@@ -35,4 +35,4 @@ ACP client command (one agent process per shim, the shim relays lines unchanged 
 
     python "D:\pm-research\acp-lab\acp_shim.py" "D:\pm-research\acp-lab\gen\fakenat.toml"
 
-The CLI's own ACP server: `python fake_native_agent.py acp` (or the flag the native record names).
+The CLI's own ACP server: `C:/Program Files/Python314/python.EXE fake_native_agent.py acp` (or the flag the native record names).

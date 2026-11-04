@@ -1,6 +1,6 @@
 {
   "name": "fakenat",
-  "cli": "python fake_native_agent.py",
+  "cli": "C:/Program Files/Python314/python.EXE fake_native_agent.py",
   "mock": true,
   "rounds": 6,
   "mode": "native",

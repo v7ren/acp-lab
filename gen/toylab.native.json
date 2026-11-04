@@ -1,5 +1,20 @@
 {
-  "cli": "python toy_agent.py",
+  "cli": "C:/Program Files/Python314/python.EXE toy_agent.py",
   "native": null,
-  "candidates": []
+  "candidates": [
+    {
+      "candidate": "C:/Program Files/Python314/python.EXE toy_agent.py acp",
+      "argv": [
+        "C:/Program",
+        "Files/Python314/python.EXE",
+        "D:\\pm-research\\acp-lab\\toy_agent.py",
+        "acp"
+      ],
+      "handshake": "exited before replying",
+      "result": null,
+      "error": null,
+      "stdout_tail": "",
+      "stderr_tail": "usage: toy_agent.py [-h] {talk} ...\ntoy_agent.py: error: argument cmd: invalid choice: 'acp' (choose from talk)"
+    }
+  ]
 }

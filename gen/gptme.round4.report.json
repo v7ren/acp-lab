@@ -1,0 +1,73 @@
+{
+  "definition": "D:\\pm-research\\acp-lab\\gen\\gptme.toml",
+  "cli": "D:/pm-research/acp-lab/gptme-env/venv/Scripts/gptme.exe",
+  "mock": true,
+  "driver": "text",
+  "full_run": true,
+  "permission": "none",
+  "init": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": false
+    },
+    "_meta": {
+      "permission": "none"
+    }
+  },
+  "counts": {
+    "PASS": 5,
+    "FAIL": 0,
+    "NOT CLAIMED": 3,
+    "NOT TESTED": 0
+  },
+  "probes": [
+    {
+      "name": "text",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None",
+      "output_tail": "\u00b7 Using model: local/mock                                                      \r\n\u00b7 Using logdir: ~\\AppData\\Local\\gptme\\gptme\\logs\\2026-11-04-hopping-sneaky-rat \r\n\u00b7 Using workspace: D:\\pm-research\\acp-lab\\gen\\work-gptme                       \r\nSkipped 6 hidden system messages (/log --hidden to show)\r\nUser: Reply with exactly one word: pineapple\r\nAssistant: Thinking...\r                                                                               \rAssistant: \r\npineapple                                                                               \r\r\nGoodbye! (resume with: gptme --name 2026-11-04-hopping-sneaky-rat)\r\n"
+    },
+    {
+      "name": "resume",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None text='\u00b7 Using model: local/mock                                   '",
+      "output_tail": "\u00b7 Using model: local/mock                                                      \r\n\u00b7 Using logdir: ~\\AppData\\Local\\gptme\\gptme\\logs\\2026-11-04-hopping-sneaky-rat \r\n\u00b7 Using workspace: D:\\pm-research\\acp-lab\\gen\\work-gptme                       \r\nUser: Reply with exactly one word: pineapple\r\nAssistant: pineapple\r\nSystem: \u274c \r\nerror: generic\r\n[Errno 9] Bad file descriptor\r\nSkipped 6 hidden system messages (/log --hidden to show)\r\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 past messages \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\nUser: What word did you just reply with? One word.\r\nAssistant: Thinking...\r                                                                               \rAssistant: \r\nI do not know                                                                               \r\r\nGoodbye! (resume with: gptme --name 2026-11-04-hopping-sneaky-rat)\r\n"
+    },
+    {
+      "name": "tool_call",
+      "status": "NOT CLAIMED",
+      "detail": "no tool rule or text_rule in the definition",
+      "output_tail": ""
+    },
+    {
+      "name": "option model",
+      "status": "PASS",
+      "detail": "values=['local/mock'] every turn ended",
+      "output_tail": ""
+    },
+    {
+      "name": "permission allow",
+      "status": "NOT CLAIMED",
+      "detail": "permission is 'none', not 'ask'",
+      "output_tail": ""
+    },
+    {
+      "name": "permission deny",
+      "status": "NOT CLAIMED",
+      "detail": "permission is 'none', not 'ask'",
+      "output_tail": ""
+    },
+    {
+      "name": "cancel",
+      "status": "PASS",
+      "detail": "stop=cancelled pids=[77352, 100292, 70636, 42840] all gone",
+      "output_tail": ""
+    },
+    {
+      "name": "failure",
+      "status": "PASS",
+      "detail": "stop=None error='agent exited 76:            D:\\\\pm-research\\\\acp-lab\\\\gptme-env\\\\venv\\\\Lib\\\\site-packages\\\\gptme\\\\llm\\\\ll\\r\\n           m_openai.py'",
+      "output_tail": "\u00b7 Using model: local/mock                                                      \r\n\u00b7 Using logdir: ~\\AppData\\Local\\gptme\\gptme\\logs\\2026-11-04-hopping-sneaky-rat \r\n\u00b7 Using workspace: D:\\pm-research\\acp-lab\\gen\\work-gptme                       \r\nUser: Reply with exactly one word: pineapple\r\nAssistant: pineapple\r\nSystem: \u274c \r\nerror: generic\r\n[Errno 9] Bad file descriptor\r\nUser: What word did you just reply with? One word.\r\nAssistant: I do not know\r\nSystem: \u274c \r\nerror: generic\r\n[Errno 9] Bad file descriptor\r\nUser: Reply with exactly one word: pineapple\r\nAssistant: pineapple\r\nSystem: \u274c \r\nerror: generic\r\n[Errno 9] Bad file descriptor\r\nUser: Count from 1 to 300, one number per line\r\nSkipped 6 hidden system messages (/log --hidden to show)\r\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 past messages \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\nUser: 401 test\r\nAssistant: Thinking...\r                                                                               \r\r\nGoodbye! (resume with: gptme --name 2026-11-04-hopping-sneaky-rat)\r\n"
+    }
+  ]
+}

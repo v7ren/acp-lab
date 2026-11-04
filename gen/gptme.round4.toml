@@ -1,0 +1,26 @@
+[agent]
+id = "gptme"
+label = "gptme (PyPI, lab)"
+
+[shim]
+driver = "text"
+argv = ["D:/pm-research/acp-lab/gptme-env/venv/Scripts/gptme.exe", "-n", "--workspace", "{cwd}", "--no-workspace", "--tool-format", "markdown"]
+prompt_args = ["{prompt}"]
+resume_args = ["--resume"]
+permission = "none"
+ok_exit_codes = [1]
+
+[shim.env]
+GPTME_TELEMETRY_ENABLED = "false"
+GPTME_CHECK_UPDATES = "false"
+
+[[shim.fail_rule]]
+match = 'Incorrect API key|invalid_api_key|Error code: 4\d\d'
+
+[[shim.option]]
+id = "model"
+name = "Model"
+category = "model"
+values = ["local/mock"]
+default = "local/mock"
+args = ["-m", "{value}"]

@@ -1,10 +1,10 @@
-# Task: write one shim definition for the CLI `python toy_agent.py`
+# Task: write one shim definition for the CLI `C:/Program Files/Python314/python.EXE toy_agent.py`
 
 You write a TOML definition for `acp_shim.py`. Output only one file, `D:\pm-research\acp-lab\gen\toylab.toml`. Nothing else. No prose in the file.
 
 ## Rules
 
-- `shim.argv` must start with the CLI command exactly as given: `python toy_agent.py`. Use `{dir}` for the folder of the definition when the program lives next to it.
+- `shim.argv` must start with the CLI command exactly as given: `C:/Program Files/Python314/python.EXE toy_agent.py`. Use `{dir}` for the folder of the definition when the program lives next to it.
 - Claim only what the help text below says the CLI supports. Every claim becomes a probe.
 - Use `permission = "none"` if you are not sure the CLI asks for permission.
 - Do not run the CLI with a real model, a real key, or a real account. Do not write keys.
@@ -207,10 +207,12 @@ argv = ["example_cli", "acp"]
 - Its stderr goes to the shim's stderr with an `agent:` prefix. The shim exits when the agent exits.
 - `argv` must start with the CLI command, as for every driver. Use `{dir}` and `{env:NAME}` as elsewhere.
 - `check_def.py` on a real agent runs only the handshake (`initialize`), and marks the other probes NOT TESTED because they need a login. Only `fake_native_agent.py` with `--mock` runs every probe.
+- `ok_exit_codes = [0, 1]` under `[shim]`: exit codes that still count as a normal finish (text driver). Use it only if the agent really
+  exits non-zero after a good reply, and pair it with `fail_rule` so real failures still show.
 
 ## CLI help
 
-### `python toy_agent.py --help`
+### `C:/Program Files/Python314/python.EXE toy_agent.py --help`
 
 ````
 usage: toy_agent.py [-h] {talk} ...
@@ -275,16 +277,7 @@ emit = "done"
 
 The previous definition was checked. Fix these, and keep the parts that passed.
 
-- FAIL lab error: TypeError('sequence item 0: expected str instance, NoneType found')
-  Output tail:
-  ```
-  ": "2.0", "id": 2, "result": {"sessionId": "sess_fd2958a2d8f4", "configOptions": [{"id": "brain", "name": "Brain", "category": "model", "type": "select", "currentValue": "fast", "options": [{"value": "fast", "name": "fast"}, {"value": "smart", "name": "smart"}]}, {"id": "depth", "name": "Depth", "category": "thought_level", "type": "select", "currentValue": "1", "options": [{"value": "1", "name": "1"}, {"value": "2", "name": "2"}, {"value": "3", "name": "3"}]}]}}
-  {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_fd2958a2d8f4", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": null}}}}
-  {"jsonrpc": "2.0", "id": 3, "result": {"stopReason": "end_turn"}}
-  --- shim and agent stderr ---
-  [shim] agent pid 29044
-  [shim] agent session None
-  ```
+- FAIL definition: refused: argv starts with ['python', 'D:\\pm-research\\acp-lab\\gen/../toy_agent.py', 'talk'], not with the --cli command ['C:/Program', 'Files/Python314/python.EXE', 'toy_agent.py']
 
 
 Write the file now: `D:\pm-research\acp-lab\gen\toylab.toml`.

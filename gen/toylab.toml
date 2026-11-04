@@ -1,6 +1,6 @@
 [agent]
-id = "toy"
-label = "Toy agent (lab)"
+id = "toy-wrong"
+label = "Toy agent, first try (lab)"
 
 [shim]
 argv = ["python", "{dir}/../toy_agent.py", "talk", "--events"]
@@ -11,12 +11,12 @@ permission = "ask"
 [[shim.rule]]
 when = {kind = "hello"}
 emit = "session_id"
-id = "thread"
+id = "session"
 
 [[shim.rule]]
 when = {kind = "say"}
 emit = "text"
-text = "body"
+text = "text"
 
 [[shim.rule]]
 when = {kind = "work", phase = "begin"}

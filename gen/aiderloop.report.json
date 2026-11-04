@@ -72,7 +72,7 @@
     {
       "name": "cancel",
       "status": "PASS",
-      "detail": "stop=cancelled pids=[156896, 99212, 117488, 48904] all gone",
+      "detail": "stop=cancelled pids=[63036, 98280, 109356, 59164] all gone",
       "output_tail": ""
     },
     {

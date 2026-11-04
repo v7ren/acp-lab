@@ -4,10 +4,10 @@
   "mock": true,
   "rounds": 6,
   "mode": "shim",
-  "phase": "need_toml",
+  "phase": "done",
   "round": 4,
-  "best_round": 1,
-  "best_pass": 1,
+  "best_round": 4,
+  "best_pass": 5,
   "history": [
     {
       "round": 1,
@@ -23,6 +23,11 @@
       "round": 3,
       "pass": 0,
       "fail": 4
+    },
+    {
+      "round": 4,
+      "pass": 5,
+      "fail": 0
     }
   ]
 }

@@ -1,0 +1,63 @@
+[agent]
+id = "toy"
+label = "Toy agent (lab)"
+
+[shim]
+argv = ["python", "{dir}/../toy_agent.py", "talk", "--events"]
+prompt_args = ["--say", "{prompt}"]
+resume_args = ["--thread", "{session}"]
+permission = "ask"
+
+[[shim.rule]]
+when = {kind = "hello"}
+emit = "session_id"
+id = "thread"
+
+[[shim.rule]]
+when = {kind = "say"}
+emit = "text"
+text = "body"
+
+[[shim.rule]]
+when = {kind = "work", phase = "begin"}
+emit = "tool_start"
+id = "ref"
+name = "what"
+input = "args"
+
+[[shim.rule]]
+when = {kind = "work", phase = "end"}
+emit = "tool_end"
+id = "ref"
+output = "result"
+
+[[shim.rule]]
+when = {kind = "need"}
+emit = "ask"
+id = "ref"
+question = "text"
+answer_yes = "go\n"
+answer_no = "stop\n"
+
+[[shim.rule]]
+when = {kind = "bye"}
+emit = "done"
+
+[[shim.fail_rule]]
+match = '"kind":\s*"oops"'
+
+[[shim.option]]
+id = "brain"
+name = "Brain"
+category = "model"
+values = ["fast", "smart"]
+default = "fast"
+args = ["--brain", "{value}"]
+
+[[shim.option]]
+id = "depth"
+name = "Depth"
+category = "thought_level"
+values = ["1", "2", "3"]
+default = "1"
+args = ["--depth", "{value}"]

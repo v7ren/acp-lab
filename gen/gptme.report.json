@@ -15,23 +15,23 @@
     }
   },
   "counts": {
-    "PASS": 0,
-    "FAIL": 4,
-    "NOT CLAIMED": 4,
+    "PASS": 5,
+    "FAIL": 0,
+    "NOT CLAIMED": 3,
     "NOT TESTED": 0
   },
   "probes": [
     {
       "name": "text",
-      "status": "FAIL",
-      "detail": "stop=None err={'message': \"no reply to request 3 within 60s. HINT: output stopped after 'Goodbye! (resume with: gptme --name 2026-11-04-skipping-orange-starfish)'\"}",
-      "output_tail": "}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"eap\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"ple\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"                                                                               \"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\\nGoodbye! (resume with: gptme --name 2026-11-04-skipping-orange-starfish)\\r\\n\"}}}}\n--- shim and agent stderr ---\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"C:\\Program Files\\Python314\\Lib\\threading.py\", line 1023, in run\n    self._target(*self._args, **self._kwargs)\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\pm-research\\acp-lab\\acp_shim.py\", line 289, in run_text_turn\n    proc.stdin.close()\n    ^^^^^^^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'close'"
+      "status": "PASS",
+      "detail": "stop=end_turn err=None",
+      "output_tail": "\u00b7 Using model: local/mock                                                      \r\n\u00b7 Using logdir: ~\\AppData\\Local\\gptme\\gptme\\logs\\2026-11-04-hopping-sneaky-rat \r\n\u00b7 Using workspace: D:\\pm-research\\acp-lab\\gen\\work-gptme                       \r\nSkipped 6 hidden system messages (/log --hidden to show)\r\nUser: Reply with exactly one word: pineapple\r\nAssistant: Thinking...\r                                                                               \rAssistant: \r\npineapple                                                                               \r\r\nGoodbye! (resume with: gptme --name 2026-11-04-hopping-sneaky-rat)\r\n"
     },
     {
       "name": "resume",
-      "status": "FAIL",
-      "detail": "stop=None err={'code': -32005, 'message': 'busy'} text=''",
-      "output_tail": "\"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"eap\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"ple\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"                                                                               \"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\\nGoodbye! (resume with: gptme --name 2026-11-04-skipping-orange-starfish)\\r\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 4, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n--- shim and agent stderr ---\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"C:\\Program Files\\Python314\\Lib\\threading.py\", line 1023, in run\n    self._target(*self._args, **self._kwargs)\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\pm-research\\acp-lab\\acp_shim.py\", line 289, in run_text_turn\n    proc.stdin.close()\n    ^^^^^^^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'close'"
+      "status": "PASS",
+      "detail": "stop=end_turn err=None text='\u00b7 Using model: local/mock                                   '",
+      "output_tail": "\u00b7 Using model: local/mock                                                      \r\n\u00b7 Using logdir: ~\\AppData\\Local\\gptme\\gptme\\logs\\2026-11-04-hopping-sneaky-rat \r\n\u00b7 Using workspace: D:\\pm-research\\acp-lab\\gen\\work-gptme                       \r\nUser: Reply with exactly one word: pineapple\r\nAssistant: pineapple\r\nSystem: \u274c \r\nerror: generic\r\n[Errno 9] Bad file descriptor\r\nSkipped 6 hidden system messages (/log --hidden to show)\r\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 past messages \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\nUser: What word did you just reply with? One word.\r\nAssistant: Thinking...\r                                                                               \rAssistant: \r\nI do not know                                                                               \r\r\nGoodbye! (resume with: gptme --name 2026-11-04-hopping-sneaky-rat)\r\n"
     },
     {
       "name": "tool_call",
@@ -41,9 +41,9 @@
     },
     {
       "name": "option model",
-      "status": "FAIL",
-      "detail": "values=['local/mock'] local/mock: set={'code': -32005, 'message': 'busy'} stop=None err={'code': -32005, 'message': 'busy'}",
-      "output_tail": "session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"ple\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"                                                                               \"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\\nGoodbye! (resume with: gptme --name 2026-11-04-skipping-orange-starfish)\\r\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 4, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n{\"jsonrpc\": \"2.0\", \"id\": 5, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n{\"jsonrpc\": \"2.0\", \"id\": 6, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n--- shim and agent stderr ---\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"C:\\Program Files\\Python314\\Lib\\threading.py\", line 1023, in run\n    self._target(*self._args, **self._kwargs)\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\pm-research\\acp-lab\\acp_shim.py\", line 289, in run_text_turn\n    proc.stdin.close()\n    ^^^^^^^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'close'"
+      "status": "PASS",
+      "detail": "values=['local/mock'] every turn ended",
+      "output_tail": ""
     },
     {
       "name": "permission allow",
@@ -59,15 +59,15 @@
     },
     {
       "name": "cancel",
-      "status": "FAIL",
-      "detail": "stop=None err={'code': -32005, 'message': 'busy'} pids=[138388] alive=[]",
-      "output_tail": "sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"ple\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"                                                                               \"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_72a52f3f9fa4\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\r\\nGoodbye! (resume with: gptme --name 2026-11-04-skipping-orange-starfish)\\r\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 4, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n{\"jsonrpc\": \"2.0\", \"id\": 5, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n{\"jsonrpc\": \"2.0\", \"id\": 6, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n{\"jsonrpc\": \"2.0\", \"id\": 7, \"error\": {\"code\": -32005, \"message\": \"busy\"}}\n--- shim and agent stderr ---\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"C:\\Program Files\\Python314\\Lib\\threading.py\", line 1023, in run\n    self._target(*self._args, **self._kwargs)\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\pm-research\\acp-lab\\acp_shim.py\", line 289, in run_text_turn\n    proc.stdin.close()\n    ^^^^^^^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'close'"
+      "status": "PASS",
+      "detail": "stop=cancelled pids=[77352, 100292, 70636, 42840] all gone",
+      "output_tail": ""
     },
     {
       "name": "failure",
-      "status": "NOT CLAIMED",
-      "detail": "no fail_rule in the definition",
-      "output_tail": ""
+      "status": "PASS",
+      "detail": "stop=None error='agent exited 76:            D:\\\\pm-research\\\\acp-lab\\\\gptme-env\\\\venv\\\\Lib\\\\site-packages\\\\gptme\\\\llm\\\\ll\\r\\n           m_openai.py'",
+      "output_tail": "\u00b7 Using model: local/mock                                                      \r\n\u00b7 Using logdir: ~\\AppData\\Local\\gptme\\gptme\\logs\\2026-11-04-hopping-sneaky-rat \r\n\u00b7 Using workspace: D:\\pm-research\\acp-lab\\gen\\work-gptme                       \r\nUser: Reply with exactly one word: pineapple\r\nAssistant: pineapple\r\nSystem: \u274c \r\nerror: generic\r\n[Errno 9] Bad file descriptor\r\nUser: What word did you just reply with? One word.\r\nAssistant: I do not know\r\nSystem: \u274c \r\nerror: generic\r\n[Errno 9] Bad file descriptor\r\nUser: Reply with exactly one word: pineapple\r\nAssistant: pineapple\r\nSystem: \u274c \r\nerror: generic\r\n[Errno 9] Bad file descriptor\r\nUser: Count from 1 to 300, one number per line\r\nSkipped 6 hidden system messages (/log --hidden to show)\r\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 past messages \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\nUser: 401 test\r\nAssistant: Thinking...\r                                                                               \r\r\nGoodbye! (resume with: gptme --name 2026-11-04-hopping-sneaky-rat)\r\n"
     }
   ]
 }

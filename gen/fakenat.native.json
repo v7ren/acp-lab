@@ -1,11 +1,12 @@
 {
-  "cli": "python fake_native_agent.py",
-  "native": "python fake_native_agent.py acp",
+  "cli": "C:/Program Files/Python314/python.EXE fake_native_agent.py",
+  "native": "C:/Program Files/Python314/python.EXE fake_native_agent.py acp",
   "candidates": [
     {
-      "candidate": "python fake_native_agent.py acp",
+      "candidate": "C:/Program Files/Python314/python.EXE fake_native_agent.py acp",
       "argv": [
-        "python",
+        "C:/Program",
+        "Files/Python314/python.EXE",
         "D:\\pm-research\\acp-lab\\fake_native_agent.py",
         "acp"
       ],
