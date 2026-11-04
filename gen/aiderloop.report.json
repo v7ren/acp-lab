@@ -30,7 +30,7 @@
     {
       "name": "resume",
       "status": "PASS",
-      "detail": "stop=end_turn err=None text='\\r\\nAider v0.86.2\\r\\nModel: openai/mock with diff edit format, r'",
+      "detail": "stop=end_turn err=None same_process=False text='\\r\\nAider v0.86.2\\r\\nModel: openai/mock with diff edit format, r'",
       "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\nNote: in-chat filenames are always relative to the git working dir, not the \r\ncurrent working dir.\r\nCur working dir: D:\\pm-research\\acp-lab\\gen\\work-aiderloop\r\nGit working dir: D:\\pm-research\\acp-lab\r\n\r\npineapple\r\n\r\nTokens: 0 sent, 0 received.\r\n"
     },
     {
@@ -72,7 +72,7 @@
     {
       "name": "cancel",
       "status": "PASS",
-      "detail": "stop=cancelled pids=[108824, 109540, 43180, 118548] all gone",
+      "detail": "stop=cancelled pids=[93248, 57244, 11052, 141420] all gone",
       "output_tail": ""
     },
     {

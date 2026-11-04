@@ -12,13 +12,13 @@
 | Capability | Status | Note |
 |---|---|---|
 | text | REAL | stop=end_turn err=None |
-| resume | REAL | stop=end_turn err=None text='pineapple' |
+| resume | REAL | stop=end_turn err=None same_process=False text='pineapple' |
 | tool_call | REAL | content='hi' tool_calls=1 stop=end_turn |
 | option brain | REAL | values=['fast', 'smart'] every turn ended |
 | option depth | REAL | values=['1', '2', '3'] every turn ended |
 | permission allow | REAL | content='hi' asked=1 |
 | permission deny | REAL | file exists=False asked=1 |
-| cancel | REAL | stop=cancelled pids=[2092, 35352] all gone |
+| cancel | REAL | stop=cancelled pids=[153228, 77408] all gone |
 | failure | REAL | stop=None error='agent error: {"kind": "oops", "why": "toy backend refused the request (lab)"}' |
 
 ## Adapter-style extras missing

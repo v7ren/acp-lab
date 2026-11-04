@@ -1,0 +1,73 @@
+{
+  "definition": "D:\\pm-research\\acp-lab\\gen\\tui.toml",
+  "cli": "python D:/pm-research/acp-lab/tui_agent.py",
+  "mock": false,
+  "driver": "pty",
+  "full_run": true,
+  "permission": "ask",
+  "init": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": false
+    },
+    "_meta": {
+      "permission": "ask"
+    }
+  },
+  "counts": {
+    "PASS": 7,
+    "FAIL": 0,
+    "NOT CLAIMED": 1,
+    "NOT TESTED": 0
+  },
+  "probes": [
+    {
+      "name": "text",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None",
+      "output_tail": "pineapple\n"
+    },
+    {
+      "name": "resume",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None same_process=True text='pineapple\\n'",
+      "output_tail": "pineapple\n"
+    },
+    {
+      "name": "tool_call",
+      "status": "PASS",
+      "detail": "content='hi' tool_calls=1 stop=end_turn",
+      "output_tail": "Allow write hello.txt? [y/n] y\nWrote hello.txt\n"
+    },
+    {
+      "name": "option",
+      "status": "NOT CLAIMED",
+      "detail": "no [[shim.option]] in the definition",
+      "output_tail": ""
+    },
+    {
+      "name": "permission allow",
+      "status": "PASS",
+      "detail": "content='hi' asked=1",
+      "output_tail": "Allow write hello.txt? [y/n] y\nWrote hello.txt\n"
+    },
+    {
+      "name": "permission deny",
+      "status": "PASS",
+      "detail": "file exists=False asked=1",
+      "output_tail": "Allow write hello.txt? [y/n] n\nDenied. hello.txt not written.\n"
+    },
+    {
+      "name": "cancel",
+      "status": "PASS",
+      "detail": "stop=cancelled pids=[87536] alive=[87536] (prompt back, agent kept)",
+      "output_tail": ""
+    },
+    {
+      "name": "failure",
+      "status": "PASS",
+      "detail": "stop=None error='agent error: Error: 401 unauthorized'",
+      "output_tail": "Error: 401 unauthorized\n"
+    }
+  ]
+}

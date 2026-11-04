@@ -13,7 +13,7 @@
 |---|---|---|
 | handshake | REAL | result={'protocolVersion': 1, 'agentCapabilities': {'loadSession': False}, '_meta': {'permission': 'ask'}} |
 | text | REAL | stop=end_turn err=None |
-| resume | REAL | stop=end_turn err=None text='pineapple' |
+| resume | REAL | stop=end_turn err=None same_process=True text='pineapple' |
 | tool_call | REAL | content='hi' tool_calls=1 stop=end_turn |
 | option brain | REAL | values=['fast', 'smart'] every turn ended |
 | option depth | REAL | values=['1', '2', '3'] every turn ended |

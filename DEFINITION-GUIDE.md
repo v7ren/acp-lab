@@ -195,3 +195,37 @@ argv = ["example_cli", "acp"]
 - `check_def.py` on a real agent runs only the handshake (`initialize`), and marks the other probes NOT TESTED because they need a login. Only `fake_native_agent.py` with `--mock` runs every probe.
 - `ok_exit_codes = [0, 1]` under `[shim]`: exit codes that still count as a normal finish (text driver). Use it only if the agent really
   exits non-zero after a good reply, and pair it with `fail_rule` so real failures still show.
+
+## Driver `pty` (terminal agents, no headless mode)
+
+Use it for a CLI that refuses to run without a terminal, or that only works as a full-screen TUI. One agent process lives for the whole session, in a ConPTY (pywinpty) with a fixed grid of 120 x 40 that is never resized.
+
+- `acp_shim.py` starts `pty_driver.py` with the `pty-env` python (`[shim.pty] python` overrides it). The shim stays stdlib only. The driver passes JSON lines over pipes.
+- The shim sends a prompt as typed text (`prompt + submit`). It reads the output with ANSI, OSC and cursor codes stripped, and carriage returns overwriting the line. It drops its own echoed prompt. Only completed lines are sent as text; the unfinished last line is sent when the turn ends.
+- A turn ends when `ready` matches the unfinished last line, after `settle_ms` of quiet. `busy` (optional) blocks that match.
+- `ask_rule` runs on the unfinished last line, once per distinct prompt. The answer is typed (`answer_yes` / `answer_no`, for example `"y\r"`).
+- `fail_rule` and `text_rule` run on completed lines, as in the `text` driver. A fail line ends the turn and stops the agent.
+- Cancel sends `interrupt`. If `ready` does not match within 5 s, the process tree is killed and the session is marked dead. Every later prompt in that session gets an error.
+- Timeouts: 60 s for the first prompt, `TURN_TIMEOUT` (60 s) per turn, 5 s for the interrupt. A timeout kills the tree and marks the session dead.
+- `[[shim.option]]` values are applied when the agent starts. A change in a running session takes effect only for a new session.
+
+```toml
+[shim]
+driver = "pty"
+permission = "ask"
+argv = ["python", "{dir}/tui_agent.py"]
+
+[shim.pty]
+ready = '> $'          # regex on the unfinished last line: waiting for input
+busy = '...'           # optional: a match means still working
+submit = "\r"         # sent after the prompt text
+interrupt = "\u0003"  # sent on cancel
+settle_ms = 300       # quiet time before ready counts
+```
+
+Limits, stated honestly:
+- Screen handling is regex, not a terminal emulator. Cursor moves, status bars and full-screen repaints show up as garbage text. Only the stripped, completed lines reach the client.
+- Nothing is resized, so output wider than 120 columns wraps and the wrapped text can break `ready` or `ask_rule` matches.
+- Ctrl-C reaches a fake agent only if the agent turns off processed console input (`tui_agent.py` does this). A real agent that does not do this may take the 5 s kill path on cancel.
+- A TUI that repaints the whole screen on each step produces repeated text. The shim does not diff screens.
+- `check_def.py` on a `pty` definition can only use fake agents in this lab. A real model is never contacted.

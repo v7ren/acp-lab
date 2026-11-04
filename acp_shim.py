@@ -1,6 +1,6 @@
 """ACP shim proof of concept. JSON-RPC 2.0 over stdio, one JSON object per line.
 Usage: python acp_shim.py <def.toml>. Logs go to stderr. Lab code only."""
-import codecs, json, os, re, subprocess, sys, threading, tomllib, uuid
+import codecs, json, os, queue, re, subprocess, sys, threading, time, tomllib, uuid
 from pathlib import Path
 
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
@@ -345,6 +345,219 @@ def run_acp():
         kill_tree(proc)
 
 
+PTY_CFG = SHIM.get("pty", {})
+PTY_PY = PTY_CFG.get("python") or str(Path(__file__).resolve().parent / "pty-env" / "Scripts" / "python.exe")
+PTY_DRIVER = str(Path(__file__).resolve().parent / "pty_driver.py")
+PTY_ROWS, PTY_COLS = 40, 120  # fixed grid, never resized mid-stream
+START_TIMEOUT = 60      # seconds for the agent to show its first prompt
+INTERRUPT_WAIT = 5      # seconds for the prompt to come back after an interrupt
+POLL_STEP = 0.2         # poll step of the output loop
+ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[ -/]*[0-~]")
+CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+class PtyDead(Exception):
+    pass
+
+
+def screen_lines(raw):
+    """Stripped terminal text as (completed lines, partial tail). ANSI and cursor codes go; a carriage
+    return overwrites back to the start of its line, so a spinner keeps only its last frame."""
+    text = re.sub(r"\r+\n", "\n", CTRL_RE.sub("", ANSI_RE.sub("", raw)))  # ConPTY sends \r\r\n for a newline
+    lines = [part.split("\r")[-1] for part in text.split("\n")]
+    return lines[:-1], lines[-1]
+
+
+def pty_send(s, data):
+    """Type text into the agent's terminal through the driver."""
+    drv = s["pty"]["drv"]
+    drv.stdin.write(json.dumps({"cmd": "write", "data": data}) + "\n")
+    drv.stdin.flush()
+
+
+def pty_next(s, timeout):
+    """Next driver event, or None after timeout seconds."""
+    try:
+        return s["pty"]["q"].get(timeout=timeout)
+    except queue.Empty:
+        return None
+
+
+def pty_reader(drv, q):
+    """Driver stdout -> queue of events. The end of stdout is an exit event."""
+    for line in drv.stdout:
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            log("driver line skipped:", line.strip()[:80])
+            continue
+        if isinstance(ev, dict):
+            q.put(ev)
+    q.put({"ev": "exit", "code": None})
+
+
+def kill_pid(pid):
+    """Stop one PID this shim started, with its tree. By PID only, never by image name."""
+    log("kill tree", pid)
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True,
+                       creationflags=NO_WINDOW, timeout=15)
+    else:
+        try:
+            os.kill(pid, 9)
+        except OSError:
+            pass
+
+
+def pty_spawn(s, sid, cwd):
+    """Start the driver (pty-env python) and the agent in its ConPTY. One agent for the session."""
+    argv = [fill(a, cwd, sid) for a in SHIM["argv"]] + option_args(s)
+    env = dict(os.environ)
+    env.update({k: fill(v, cwd, sid) for k, v in SHIM.get("env", {}).items()})
+    drv = subprocess.Popen([PTY_PY, PTY_DRIVER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                           text=True, encoding="utf-8", bufsize=1, creationflags=NO_WINDOW)
+    q = queue.Queue()
+    s["pty"] = {"drv": drv, "q": q, "pid": None}
+    threading.Thread(target=pty_reader, args=(drv, q), daemon=True).start()
+    drv.stdin.write(json.dumps({"cmd": "spawn", "argv": argv, "cwd": cwd, "env": env,
+                                "rows": PTY_ROWS, "cols": PTY_COLS}) + "\n")
+    drv.stdin.flush()
+    ev = pty_next(s, 20)
+    if not ev or ev.get("ev") != "spawned":
+        raise PtyDead(f"driver could not start the agent: {ev}")
+    s["pty"]["pid"] = ev["pid"]
+    log("agent pid", ev["pid"])
+
+
+def pty_drain(s):
+    """Drop output nobody asked for (between turns). An exit event means the agent is gone."""
+    while True:
+        ev = pty_next(s, 0)
+        if ev is None:
+            return
+        if ev.get("ev") == "exit":
+            raise PtyDead("agent exited between turns")
+
+
+def pty_stop(s, reason):
+    """The agent is gone or stuck: kill its tree, mark the session dead, stop the driver."""
+    s["dead"] = True
+    if s["pty"] is not None:
+        if s["pty"]["pid"]:
+            kill_pid(s["pty"]["pid"])
+        try:
+            s["pty"]["drv"].stdin.write(json.dumps({"cmd": "quit"}) + "\n")
+            s["pty"]["drv"].stdin.flush()
+        except OSError:
+            pass
+        try:
+            s["pty"]["drv"].wait(5)
+        except subprocess.TimeoutExpired:
+            s["pty"]["drv"].kill()
+    log("pty session dead:", reason)
+
+
+def new_turn(echo, emit):
+    return {"raw": "", "seen": 0, "echo": echo, "echo_done": not echo, "emit": emit, "asked_key": None,
+            "last_data": time.time(), "interrupted_at": None, "failed": None}
+
+
+def pty_loop(s, sid, deadline, turn):
+    """Read the terminal until the prompt is back after the last send. Returns one of:
+    ready, failed, timeout, exited, interrupt-timeout."""
+    P = PTY_CFG
+    settle = P.get("settle_ms", 300) / 1000
+    ready_re, busy_re = P["ready"], P.get("busy")
+    while True:
+        now = time.time()
+        if now >= deadline:
+            return "timeout"
+        if s["cancel"] and turn["interrupted_at"] is None:
+            pty_send(s, P.get("interrupt", "\x03"))  # the agent should stop and show its prompt again
+            turn["interrupted_at"] = now
+        if turn["interrupted_at"] is not None and now - turn["interrupted_at"] >= INTERRUPT_WAIT:
+            _, tail = screen_lines(turn["raw"])
+            if not (re.search(ready_re, tail) and not (busy_re and re.search(busy_re, tail))):
+                return "interrupt-timeout"
+        ev = pty_next(s, POLL_STEP)
+        if ev is not None:
+            kind = ev.get("ev")
+            if kind == "exit":
+                return "exited"
+            if kind == "error":
+                log("driver error:", str(ev.get("msg", ""))[:200])
+            if kind == "out":
+                turn["raw"] += ev["data"]
+                turn["last_data"] = time.time()
+                lines, tail = screen_lines(turn["raw"])
+                for i in range(turn["seen"], len(lines)):
+                    line = lines[i]
+                    turn["seen"] = i + 1
+                    if not turn["echo_done"] and turn["echo"] in line:
+                        turn["echo_done"] = True  # our own typed prompt, echoed back: not agent text
+                        continue
+                    if turn["emit"]:
+                        update(sid, {"sessionUpdate": "agent_message_chunk",
+                                     "content": {"type": "text", "text": line + "\n"}})
+                        text_rules(sid, line)
+                    hit = first_fail(line)
+                    if hit is not None:
+                        turn["failed"] = hit
+                        return "failed"
+                for rule in ASK_RULES:  # ask_rule on the unfinished tail, once per distinct prompt
+                    if re.search(rule["match"], tail) and tail != turn["asked_key"]:
+                        turn["asked_key"] = tail
+                        allow = ask_client(sid, "ask-" + uuid.uuid4().hex[:8], tail.strip())
+                        pty_send(s, rule["answer_yes"] if allow else rule["answer_no"])
+                        break
+        if turn["raw"] and time.time() - turn["last_data"] >= PTY_CFG.get("settle_ms", 300) / 1000:
+            _, tail = screen_lines(turn["raw"])
+            busy = busy_re and re.search(busy_re, tail)
+            if re.search(ready_re, tail) and not busy:
+                return "ready"
+
+
+def run_pty_turn(sid, rid, text):
+    """Driver "pty": one long-lived agent per session in a ConPTY. Output is read until the prompt returns."""
+    s = sessions[sid]
+    cwd = s["cwd"]
+    outcome, info = None, ""
+    try:
+        if s["dead"]:
+            raise PtyDead("session is dead (an earlier failure, timeout or interrupt); start a new session")
+        if s["pty"] is None:
+            pty_spawn(s, sid, cwd)
+            startup = pty_loop(s, sid, time.time() + START_TIMEOUT, new_turn("", False))
+            if startup != "ready":
+                raise PtyDead(f"agent did not show its prompt at start: {startup}")
+        pty_drain(s)
+        turn = new_turn(text.strip()[:40], True)
+        pty_send(s, text + PTY_CFG.get("submit", "\r"))
+        outcome = pty_loop(s, sid, time.time() + TURN_TIMEOUT, turn)
+        info = turn.get("failed") or ""
+    except PtyDead as e:
+        outcome, info = "dead", str(e)
+    s["busy"] = False
+    s["turns"] += 1
+    if outcome == "ready":
+        if s["cancel"]:
+            reply(rid, {"stopReason": "cancelled"})  # interrupted and back at the prompt: the agent is kept
+        else:
+            reply(rid, {"stopReason": "end_turn"})
+    elif outcome == "interrupt-timeout":
+        pty_stop(s, "no prompt within 5 s of the interrupt")
+        reply(rid, {"stopReason": "cancelled"})
+    elif outcome == "failed":
+        pty_stop(s, "fail rule matched")
+        reply(rid, error={"code": -32603, "message": f"agent error: {info[:500]}"})
+    elif outcome == "timeout":
+        pty_stop(s, "turn timeout")
+        reply(rid, error={"code": -32603, "message": f"agent turn timed out after {TURN_TIMEOUT}s"})
+    else:
+        pty_stop(s, outcome or "error")
+        reply(rid, error={"code": -32603, "message": f"agent gone: {info or outcome}"})
+
+
 def cancel(sid):
     s = sessions.get(sid)
     if s is None:
@@ -368,7 +581,7 @@ def handle(msg):
         reply(rid, result)
     elif method == "session/new":
         sid = "sess_" + uuid.uuid4().hex[:12]
-        sessions[sid] = {"agent": None, "proc": None, "cancel": False, "busy": False,
+        sessions[sid] = {"agent": None, "proc": None, "cancel": False, "busy": False, "pty": None, "dead": False,
                          "cwd": p.get("cwd") or os.getcwd(), "turns": 0,
                          "config": {o["id"]: o["default"] for o in OPTIONS}}
         reply(rid, {"sessionId": sid, "configOptions": config_options(sessions[sid])})
@@ -397,7 +610,7 @@ def handle(msg):
         sessions[sid]["cancel"] = False
         sessions[sid]["busy"] = True
         text = "\n".join(b.get("text", "") for b in p.get("prompt", []) if b.get("type") == "text")
-        turn = run_text_turn if SHIM.get("driver") == "text" else run_turn
+        turn = {"text": run_text_turn, "pty": run_pty_turn}.get(SHIM.get("driver"), run_turn)
         threading.Thread(target=turn, args=(sid, rid, text), daemon=True).start()
     elif method == "session/cancel":
         cancel(p.get("sessionId"))
@@ -427,6 +640,8 @@ def main():
     for s in sessions.values():  # stdin closed: stop agents we still run
         if s["proc"] is not None and s["proc"].poll() is None:
             kill_tree(s["proc"])
+        if s.get("pty") is not None and not s["dead"]:
+            pty_stop(s, "shim stdin closed")
 
 
 if __name__ == "__main__":

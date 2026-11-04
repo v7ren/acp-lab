@@ -1,0 +1,73 @@
+{
+  "definition": "D:\\pm-research\\acp-lab\\gen\\aider-pty.toml",
+  "cli": "D:/pm-research/acp-lab/aider-env/venv/Scripts/aider.exe",
+  "mock": true,
+  "driver": "pty",
+  "full_run": true,
+  "permission": "ask",
+  "init": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": false
+    },
+    "_meta": {
+      "permission": "ask"
+    }
+  },
+  "counts": {
+    "PASS": 2,
+    "FAIL": 5,
+    "NOT CLAIMED": 1,
+    "NOT TESTED": 0
+  },
+  "probes": [
+    {
+      "name": "text",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None",
+      "output_tail": "\npineapple\n\nTokens: 0 sent, 0 received.\n\n"
+    },
+    {
+      "name": "resume",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None same_process=True text='\\npineapple\\n\\nTokens: 0 sent, 0 received.\\n\\n'",
+      "output_tail": "\npineapple\n\nTokens: 0 sent, 0 received.\n\n"
+    },
+    {
+      "name": "tool_call",
+      "status": "FAIL",
+      "detail": "content=None tool_calls=0 stop=end_turn",
+      "output_tail": "nes as received) ---\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"hi\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \">>>>>>> REPLACE\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"Tokens: 0 sent, 0 received.\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 5, \"result\": {\"stopReason\": \"end_turn\"}}\n--- shim and agent stderr ---\n[shim] agent pid 100228"
+    },
+    {
+      "name": "option",
+      "status": "NOT CLAIMED",
+      "detail": "no [[shim.option]] in the definition",
+      "output_tail": ""
+    },
+    {
+      "name": "permission allow",
+      "status": "FAIL",
+      "detail": "content=None asked=0",
+      "output_tail": "nes as received) ---\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"hi\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \">>>>>>> REPLACE\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"Tokens: 0 sent, 0 received.\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 6, \"result\": {\"stopReason\": \"end_turn\"}}\n--- shim and agent stderr ---\n[shim] agent pid 100228"
+    },
+    {
+      "name": "permission deny",
+      "status": "FAIL",
+      "detail": "file exists=False asked=0",
+      "output_tail": "nes as received) ---\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"hi\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \">>>>>>> REPLACE\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"Tokens: 0 sent, 0 received.\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 7, \"result\": {\"stopReason\": \"end_turn\"}}\n--- shim and agent stderr ---\n[shim] agent pid 100228"
+    },
+    {
+      "name": "cancel",
+      "status": "FAIL",
+      "detail": "stop=end_turn err=None pids=[100228, 104408, 132432] alive=[100228, 104408, 132432]",
+      "output_tail": "ut (last lines as received) ---\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"299\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"300\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"Tokens: 0 sent, 0 received.\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 8, \"result\": {\"stopReason\": \"end_turn\"}}\n--- shim and agent stderr ---\n[shim] agent pid 100228"
+    },
+    {
+      "name": "failure",
+      "status": "FAIL",
+      "detail": "stop=None error='agent gone: agent exited between turns'",
+      "output_tail": "\n--- agent stdout (last lines as received) ---\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"299\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"300\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"Tokens: 0 sent, 0 received.\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_3a4f5ec652cc\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": \"\\n\"}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 8, \"result\": {\"stopReason\": \"end_turn\"}}\n{\"jsonrpc\": \"2.0\", \"id\": 9, \"error\": {\"code\": -32603, \"message\": \"agent gone: agent exited between turns\"}}\n--- shim and agent stderr ---\n[shim] agent pid 100228\n[shim] kill tree 100228\n[shim] pty session dead: dead"
+    }
+  ]
+}

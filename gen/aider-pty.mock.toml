@@ -1,0 +1,2 @@
+# Mock reply for check_def --mock: the model answer to the file probe (aider SEARCH/REPLACE block).
+file_reply = "hello.txt\n<<<<<<< SEARCH\n=======\nhi\n>>>>>>> REPLACE\n"

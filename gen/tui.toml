@@ -1,0 +1,27 @@
+[agent]
+id = "tui"
+label = "Fake full-screen terminal agent (lab only, no headless mode)"
+
+[shim]
+driver = "pty"
+permission = "ask"
+argv = ["python", "{dir}/../tui_agent.py"]
+
+[shim.pty]
+ready = '> $'
+submit = "\r"
+interrupt = "\u0003"
+settle_ms = 300
+
+[[shim.ask_rule]]
+match = '\[y/n\]\s*$'
+answer_yes = "y\r"
+answer_no = "n\r"
+
+[[shim.fail_rule]]
+match = '^Error: 401'
+
+[[shim.text_rule]]
+match = '^Wrote (.+)$'
+name = "write {1}"
+input = {path = "{1}"}

@@ -1,0 +1,31 @@
+[agent]
+id = "aider-pty"
+label = "Aider, interactive, through a ConPTY (lab, --mock only)"
+
+[shim]
+driver = "pty"
+permission = "ask"
+argv = ["D:/pm-research/acp-lab/aider-env/venv/Scripts/aider.exe", "--model", "openai/mock", "--no-git", "--no-pretty", "--no-stream", "--no-auto-commits", "--no-check-update", "--no-show-release-notes", "--no-analytics", "--no-suggest-shell-commands", "--no-show-model-warnings", "--no-check-model-accepts-settings", "--no-fancy-input", "--no-multiline", "--chat-history-file", "{cwd}/.aider.chat.history.md", "--input-history-file", "{cwd}/.aider.input.history"]
+
+[shim.env]
+AIDER_CHECK_UPDATE = "false"
+PYTHONDONTWRITEBYTECODE = "1"
+
+[shim.pty]
+ready = '> $'
+submit = "\r"
+interrupt = "\u0003"
+settle_ms = 500
+
+[[shim.ask_rule]]
+match = '\(Y\)es/\(N\)o.*\s*$'
+answer_yes = "y\r"
+answer_no = "n\r"
+
+[[shim.fail_rule]]
+match = 'AuthenticationError|^Traceback|^Error:'
+
+[[shim.text_rule]]
+match = 'Applied edit to (.+?)\s*$'
+name = "edit {1}"
+input = {path = "{1}"}

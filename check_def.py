@@ -62,7 +62,8 @@ def argv_refusal(defn, def_path, cli):
 
 def real_refusal(defn, mock):
     shim = defn.get("shim", {})
-    if mock or shim.get("driver") == "acp" or "toy_agent.py" in " ".join(shim.get("argv", [])):
+    joined = " ".join(shim.get("argv", []))
+    if mock or shim.get("driver") == "acp" or "toy_agent.py" in joined or "tui_agent.py" in joined:
         return None
     return "without --mock only toy_agent.py and driver acp definitions run here; real models are never used"
 
@@ -154,6 +155,11 @@ class Client:
                 return int(hits[-1].rsplit(" ", 1)[1])
             time.sleep(0.05)
         raise TimeoutError("shim never logged an agent pid")
+
+    def pid_logs(self):
+        """Every 'agent pid' line the shim logged: one line per agent process started."""
+        with self.cv:
+            return [ln for ln in self.err if ln.startswith("[shim] agent pid ")]
 
     def stdout_tail(self):
         return "\n".join(self.raw_lines()[-8:])
@@ -284,12 +290,15 @@ def run_full(cl, rep, shim, work, meta_perm, is_acp):
     rep.check("text", "pineapple" in t["text"].lower() and t["stop"] == "end_turn",
               f"stop={t['stop']} err={t['error']}", t)
 
-    if "resume_args" not in shim and not is_acp:
+    is_pty = shim.get("driver") == "pty"
+    if "resume_args" not in shim and not is_acp and not is_pty:
         rep.not_claimed("resume", "no resume_args in the definition")
     else:
+        pids_before = cl.pid_logs()
         t = turn(cl, sid, RESUME_PROMPT)
-        rep.check("resume", "pineapple" in t["text"].lower() and t["stop"] == "end_turn",
-                  f"stop={t['stop']} err={t['error']} text={t['text'][:60]!r}", t)
+        same = cl.pid_logs() == pids_before  # pty: the same process must answer, no new agent pid
+        ok = "pineapple" in t["text"].lower() and t["stop"] == "end_turn" and (same or not is_pty)
+        rep.check("resume", ok, f"stop={t['stop']} err={t['error']} same_process={same} text={t['text'][:60]!r}", t)
 
     claims_tool = is_acp or bool(shim.get("text_rule")) or any(r.get("emit") == "tool_start" for r in shim.get("rule", []))
     if not claims_tool:
@@ -342,17 +351,19 @@ def run_full(cl, rep, shim, work, meta_perm, is_acp):
                   f"file exists={hello.exists()} asked={len(cl.perms)}", t)
         cl.answer = "allow_once"
 
-    cancel_probe(cl, rep, sid, is_acp)
+    cancel_probe(cl, rep, sid, is_acp, is_pty)
 
     if not shim.get("fail_rule") and not is_acp:
         rep.not_claimed("failure", "no fail_rule in the definition")
     else:
         t = turn(cl, sid, FAIL_PROMPT)
-        rep.check("failure", t["stop"] is None and bool(t["error"]),
+        # a dead pty session also returns an error: that is not the fail rule firing, so it does not count
+        gone = "agent gone" in str((t["error"] or {}).get("message", ""))
+        rep.check("failure", t["stop"] is None and bool(t["error"]) and not gone,
                   f"stop={t['stop']} error={(t['error'] or {}).get('message', '')[:120]!r}", t)
 
 
-def cancel_probe(cl, rep, sid, is_acp):
+def cancel_probe(cl, rep, sid, is_acp, is_pty=False):
     cl.reset()
     rid = cl.request("session/prompt", {"sessionId": sid, "prompt": [{"type": "text", "text": COUNT_PROMPT}]})
     cl.wait_chunk(10)  # cancel after the first output, or after 10 s if there is none
@@ -377,7 +388,11 @@ def cancel_probe(cl, rep, sid, is_acp):
             while time.time() - start < 5 and any(pid_alive(p) for p in tracked):
                 time.sleep(0.2)
             left = [p for p in tracked if pid_alive(p)]
-            if stop == "cancelled" and not left:
+            if is_pty and stop == "cancelled":  # interrupt: prompt back (agent kept) or tree killed in 5 s
+                how = "prompt back, agent kept" if left else "no prompt in 5 s: tree killed, session dead"
+                rep.check("cancel", True, f"stop=cancelled pids={tracked} alive={left} ({how})")
+                tracked = []  # the pty agent stays for the next probes; the shim stops it at the end
+            elif stop == "cancelled" and not left:
                 rep.check("cancel", True, f"stop=cancelled pids={tracked} all gone")
             else:
                 rep.check("cancel", False, f"stop={stop} err={resp.get('error')} pids={tracked} alive={left}")
