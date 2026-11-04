@@ -1,0 +1,12 @@
+{
+  "name": "fakenat",
+  "cli": "python fake_native_agent.py",
+  "mock": true,
+  "rounds": 6,
+  "mode": "native",
+  "phase": "done",
+  "round": 0,
+  "best_round": null,
+  "best_pass": null,
+  "history": []
+}

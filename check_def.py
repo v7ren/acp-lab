@@ -4,20 +4,26 @@ Usage: python check_def.py <def.toml> --cli "<command>" [--mock]
 
   --cli    the CLI command. The definition's shim.argv must start with it, or the run is refused.
   --mock   start the local OpenAI mock (run_aider_lab.start_mock) and set its env. Needed for aider.
-           Without --mock only toy_agent.py definitions run. No real model is ever contacted.
+           gen/<name>.mock.toml, if present, may set file_reply: the fake model's reply for the file probe.
+           Without --mock only toy_agent.py and driver "acp" definitions run. No real model is ever contacted.
 
-Each probe prints PASS, FAIL or NOT CLAIMED. Writes gen/<def name>.report.json. Exit 0 only if no FAIL.
-The turns run in a fresh work folder gen/work-<name>, removed afterwards.
+driver "acp" with a real agent: only the handshake runs (initialize), the rest is NOT TESTED (needs login).
+driver "acp" with fake_native_agent.py and --mock: every probe runs through the shim.
+
+Each probe prints PASS, FAIL, NOT CLAIMED or NOT TESTED. Writes gen/<def name>.report.json.
+Exit 0 only if no FAIL. The turns run in a fresh work folder gen/work-<name>, removed afterwards.
 """
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import threading
 import time
 import tomllib
+from collections import deque
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -29,7 +35,8 @@ TEXT_PROMPT = "Reply with exactly one word: pineapple"
 RESUME_PROMPT = "What word did you just reply with? One word."
 TOOL_PROMPT = "Create hello.txt containing the single word hi"
 COUNT_PROMPT = "Count from 1 to 300, one number per line"
-FAIL_PROMPT = "401 test"  # the mock answers 401; toy_agent answers with an oops line
+FAIL_PROMPT = "401 test"  # the mock answers 401; toy_agent answers with an oops line; the fake native errors
+LOGIN_PROBES = ["text", "resume", "tool_call", "option", "permission allow", "permission deny", "cancel", "failure"]
 
 
 # ---- safety: refuse before anything runs ----
@@ -53,9 +60,10 @@ def argv_refusal(defn, def_path, cli):
 
 
 def real_refusal(defn, mock):
-    if mock or "toy_agent.py" in " ".join(defn.get("shim", {}).get("argv", [])):
+    shim = defn.get("shim", {})
+    if mock or shim.get("driver") == "acp" or "toy_agent.py" in " ".join(shim.get("argv", [])):
         return None
-    return "without --mock only toy_agent.py definitions run here; real models are never used"
+    return "without --mock only toy_agent.py and driver acp definitions run here; real models are never used"
 
 
 # ---- ACP client over the shim's pipes ----
@@ -67,6 +75,7 @@ class Client:
         self.cv = threading.Condition()
         self.wlock = threading.Lock()
         self.responses, self.updates, self.perms, self.err = {}, [], [], []
+        self.raw = deque(maxlen=60)  # every line the shim sent us, JSON or not
         self.answer = "allow_once"  # optionId for permission requests; None answers "cancelled"
         self.next_id = 0
         threading.Thread(target=self._read_out, daemon=True).start()
@@ -79,9 +88,13 @@ class Client:
 
     def _read_out(self):
         for line in self.p.stdout:
+            with self.cv:
+                self.raw.append(line.rstrip("\r\n"))
             try:
                 msg = json.loads(line)
             except ValueError:
+                continue
+            if not isinstance(msg, dict):
                 continue
             with self.cv:
                 if msg.get("method") == "session/update":
@@ -127,6 +140,10 @@ class Client:
         with self.cv:
             return list(self.updates)
 
+    def raw_lines(self):
+        with self.cv:
+            return list(self.raw)
+
     def agent_pid(self, timeout=5):
         end = time.time() + timeout
         while time.time() < end:
@@ -137,9 +154,12 @@ class Client:
             time.sleep(0.05)
         raise TimeoutError("shim never logged an agent pid")
 
+    def stdout_tail(self):
+        return "\n".join(self.raw_lines()[-8:])
+
     def stderr_tail(self):
         with self.cv:
-            return "\n".join(self.err[-6:])
+            return "\n".join(self.err[-8:])
 
     def close(self):
         try:
@@ -156,16 +176,34 @@ def turn(cl, sid, text):
     try:
         resp = cl.wait(rid, TURN_WAIT)
     except TimeoutError as e:
+        hint = timeout_hint(cl)
         cl.notify("session/cancel", {"sessionId": sid})  # stuck turn: stop it so later probes can run
+        text_out = "".join(u["content"]["text"] for u in cl.snapshot()
+                           if u.get("sessionUpdate") == "agent_message_chunk")
         try:
             cl.wait(rid, 15)
         except TimeoutError:
             pass
-        return {"stop": None, "error": {"message": str(e)}, "text": "", "updates": []}
+        return {"stop": None, "error": {"message": f"{e}. HINT: {hint}"}, "text": text_out, "updates": []}
     ups = cl.snapshot()
     text_out = "".join(u["content"]["text"] for u in ups if u.get("sessionUpdate") == "agent_message_chunk")
     return {"stop": (resp.get("result") or {}).get("stopReason"), "error": resp.get("error"),
             "text": text_out, "updates": ups}
+
+
+def timeout_hint(cl):
+    """Say what a silent or stuck agent most likely does, from its output so far."""
+    ups = cl.snapshot()
+    raw = cl.raw_lines()
+    if not ups and not raw:
+        return ("no output at all: the agent may buffer its output (PYTHONUNBUFFERED, a pipe), "
+                "or wait for stdin (a question, a login, a prompt nobody answers)")
+    chunks = "".join(u.get("content", {}).get("text", "") for u in ups if u.get("sessionUpdate") == "agent_message_chunk")
+    source = chunks if chunks.strip() else "\n".join(raw)
+    last = next((ln for ln in reversed(source.splitlines()) if ln.strip()), "").strip()
+    if last.endswith("?") or re.search(r"\(y/n\)|\[y/n\]|\(Y\)es/\(N\)o", last, re.I):
+        return f"the last line looks like a question, so the agent may wait for an answer: {last[-120:]!r}"
+    return f"output stopped after {last[-120:]!r}"
 
 
 def child_pids(pid):
@@ -211,6 +249,150 @@ def kill_ours(pid):
             pass
 
 
+class Report:
+    """Rows for the scorecard. FAIL rows carry the agent's stdout tail and the stderr tail."""
+
+    def __init__(self):
+        self.rows, self.cl = [], None
+
+    def add(self, probe, status, detail, tail=""):
+        if status == "FAIL" and self.cl is not None:
+            tail = (tail or "")[-600:] + "\n--- agent stdout (last lines as received) ---\n" \
+                + self.cl.stdout_tail() + "\n--- shim and agent stderr ---\n" + self.cl.stderr_tail()
+        self.rows.append({"name": probe, "status": status, "detail": detail, "output_tail": tail[-1500:]})
+        print(f"{status:<12} {probe}  [{detail}]")
+
+    def check(self, probe, ok, detail, t=None):
+        self.add(probe, "PASS" if ok else "FAIL", detail, (t or {}).get("text", ""))
+
+    def not_claimed(self, probe, why):
+        self.add(probe, "NOT CLAIMED", why)
+
+    def not_tested(self, probe, why):
+        self.add(probe, "NOT TESTED", why)
+
+
+def run_full(cl, rep, shim, work, meta_perm, is_acp):
+    """Every probe, against a live session."""
+    sres = cl.wait(cl.request("session/new", {"cwd": str(work), "mcpServers": []}), 30)
+    sid = sres["result"]["sessionId"]
+    cfg = {o["id"]: o for o in sres["result"].get("configOptions", [])}
+    hello = work / "hello.txt"
+
+    t = turn(cl, sid, TEXT_PROMPT)
+    rep.check("text", "pineapple" in t["text"].lower() and t["stop"] == "end_turn",
+              f"stop={t['stop']} err={t['error']}", t)
+
+    if "resume_args" not in shim and not is_acp:
+        rep.not_claimed("resume", "no resume_args in the definition")
+    else:
+        t = turn(cl, sid, RESUME_PROMPT)
+        rep.check("resume", "pineapple" in t["text"].lower() and t["stop"] == "end_turn",
+                  f"stop={t['stop']} err={t['error']} text={t['text'][:60]!r}", t)
+
+    claims_tool = is_acp or bool(shim.get("text_rule")) or any(r.get("emit") == "tool_start" for r in shim.get("rule", []))
+    if not claims_tool:
+        rep.not_claimed("tool_call", "no tool rule or text_rule in the definition")
+    else:
+        cl.answer = "allow_once"
+        cl.perms = []
+        t = turn(cl, sid, TOOL_PROMPT)
+        body = hello.read_text(encoding="utf-8").strip() if hello.is_file() else None
+        calls = [u for u in t["updates"] if u.get("sessionUpdate") == "tool_call"]
+        rep.check("tool_call", body == "hi" and bool(calls),
+                  f"content={body!r} tool_calls={len(calls)} stop={t['stop']}", t)
+        hello.unlink(missing_ok=True)
+
+    option_ids = list(cfg) if is_acp else [o["id"] for o in shim.get("option", [])]
+    if not option_ids:
+        rep.not_claimed("option", "no [[shim.option]] in the definition")
+    for oid in option_ids:
+        values = [x["value"] for x in cfg.get(oid, {}).get("options", [])]
+        if not values:
+            rep.not_claimed(f"option {oid}", "no values after env expansion")
+            continue
+        failed = []
+        for v in values:
+            r = cl.wait(cl.request("session/set_config_option",
+                                   {"sessionId": sid, "configId": oid, "value": v}), 30)
+            t = turn(cl, sid, TEXT_PROMPT) if "result" in r else {"stop": None, "error": r.get("error")}
+            if "result" not in r or t["stop"] != "end_turn":
+                failed.append(f"{v}: set={r.get('error') or 'ok'} stop={t['stop']} err={t['error']}")
+        cur = cfg.get(oid, {}).get("currentValue")
+        if cur is not None:
+            cl.wait(cl.request("session/set_config_option",
+                               {"sessionId": sid, "configId": oid, "value": cur}), 30)
+        rep.check(f"option {oid}", not failed, f"values={values} " + ("; ".join(failed) or "every turn ended"))
+
+    if meta_perm != "ask":
+        rep.not_claimed("permission allow", f"permission is {meta_perm!r}, not 'ask'")
+        rep.not_claimed("permission deny", f"permission is {meta_perm!r}, not 'ask'")
+    else:
+        hello.unlink(missing_ok=True)
+        cl.perms, cl.answer = [], "allow_once"
+        t = turn(cl, sid, TOOL_PROMPT)
+        body = hello.read_text(encoding="utf-8").strip() if hello.is_file() else None
+        rep.check("permission allow", body == "hi" and len(cl.perms) == 1,
+                  f"content={body!r} asked={len(cl.perms)}", t)
+        hello.unlink(missing_ok=True)
+        cl.perms, cl.answer = [], "reject_once"
+        t = turn(cl, sid, TOOL_PROMPT)
+        rep.check("permission deny", not hello.exists() and len(cl.perms) == 1,
+                  f"file exists={hello.exists()} asked={len(cl.perms)}", t)
+        cl.answer = "allow_once"
+
+    cancel_probe(cl, rep, sid, is_acp)
+
+    if not shim.get("fail_rule") and not is_acp:
+        rep.not_claimed("failure", "no fail_rule in the definition")
+    else:
+        t = turn(cl, sid, FAIL_PROMPT)
+        rep.check("failure", t["stop"] is None and bool(t["error"]),
+                  f"stop={t['stop']} error={(t['error'] or {}).get('message', '')[:120]!r}", t)
+
+
+def cancel_probe(cl, rep, sid, is_acp):
+    cl.reset()
+    rid = cl.request("session/prompt", {"sessionId": sid, "prompt": [{"type": "text", "text": COUNT_PROMPT}]})
+    cl.wait_chunk(10)  # cancel after the first output, or after 10 s if there is none
+    if is_acp:  # one ACP server per shim: it must stop the turn, the process stays up
+        cl.notify("session/cancel", {"sessionId": sid})
+        resp = cl.wait(rid, 30)
+        stop = (resp.get("result") or {}).get("stopReason")
+        rep.check("cancel", stop == "cancelled", f"stop={stop} err={resp.get('error')} (agent kept, one per shim)")
+        return
+    tracked = []
+    try:
+        pid = cl.agent_pid()
+        tracked = [pid] + child_pids(pid)
+    except TimeoutError as e:
+        rep.add("cancel", "FAIL", repr(e))
+    cl.notify("session/cancel", {"sessionId": sid})
+    resp = cl.wait(rid, 30)
+    stop = (resp.get("result") or {}).get("stopReason")
+    try:
+        if tracked or stop is not None:
+            start = time.time()
+            while time.time() - start < 5 and any(pid_alive(p) for p in tracked):
+                time.sleep(0.2)
+            left = [p for p in tracked if pid_alive(p)]
+            if stop == "cancelled" and not left:
+                rep.check("cancel", True, f"stop=cancelled pids={tracked} all gone")
+            else:
+                rep.check("cancel", False, f"stop={stop} err={resp.get('error')} pids={tracked} alive={left}")
+    finally:
+        for p in tracked:
+            if pid_alive(p):
+                kill_ours(p)
+
+
+def load_mock_file_reply(name):
+    path = GEN / f"{name}.mock.toml"
+    if not path.is_file():
+        return None
+    return tomllib.loads(path.read_text(encoding="utf-8")).get("file_reply")
+
+
 def main():
     ap = argparse.ArgumentParser(description="conformance probes for a shim definition (lab only)")
     ap.add_argument("def_path")
@@ -228,6 +410,8 @@ def main():
         print(f"REFUSED: {why}")
         return 2
 
+    is_acp = shim.get("driver") == "acp"
+    full = not is_acp or (args.mock and "fake_native_agent.py" in " ".join(shim.get("argv", [])))
     work = GEN / f"work-{name}"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
@@ -237,150 +421,54 @@ def main():
     server = None
     if args.mock:
         from run_aider_lab import start_mock  # the same mock the aider lab uses
-        server, base = start_mock()
-        env.update(OPENAI_API_BASE=base, OPENAI_API_KEY="lab-dummy-key",
+        file_reply = load_mock_file_reply(name)
+        server, base = start_mock(file_reply)
+        env.update(OPENAI_API_BASE=base, OPENAI_BASE_URL=base, OPENAI_API_KEY="lab-dummy-key",
                    AIDER_MODEL="openai/mock", AIDER_MODEL_2="openai/mock-b")
-        print(f"mode: mock ({base})")
+        print(f"mode: mock ({base})" + (" file_reply from gen/%s.mock.toml" % name if file_reply else ""))
     else:
-        print("mode: no mock (toy_agent only)")
+        print("mode: no mock (toy_agent and acp handshake only)")
+    if is_acp and not full:
+        print("mode: real ACP agent, handshake only; the rest needs login")
 
-    rows, tracked = [], []
-    meta_perm = None
-    cl = None
-
-    def add(probe, status, detail, tail=""):
-        if status == "FAIL" and cl is not None:
-            tail = tail + "\n" + cl.stderr_tail()
-        rows.append({"name": probe, "status": status, "detail": detail, "output_tail": tail[-600:]})
-        print(f"{status:<12} {probe}  [{detail}]")
-
-    def check(probe, ok, detail, t=None):
-        add(probe, "PASS" if ok else "FAIL", detail, (t or {}).get("text", ""))
-
-    def not_claimed(probe, why):
-        add(probe, "NOT CLAIMED", why)
-
-    cl = Client(def_path, str(work), env)
+    rep = Report()
+    meta_perm, init_result, cl = None, {}, None
     try:
+        cl = Client(def_path, str(work), env)
+        rep.cl = cl
         init = cl.wait(cl.request("initialize", {"protocolVersion": 1, "clientCapabilities": {}}), 30)
-        meta_perm = ((init.get("result") or {}).get("_meta") or {}).get("permission")
-        sres = cl.wait(cl.request("session/new", {"cwd": str(work), "mcpServers": []}), 30)
-        sid = sres["result"]["sessionId"]
-        cfg = {o["id"]: o for o in sres["result"].get("configOptions", [])}
-        hello = work / "hello.txt"
-
-        t = turn(cl, sid, TEXT_PROMPT)
-        check("text", "pineapple" in t["text"].lower() and t["stop"] == "end_turn",
-              f"stop={t['stop']} err={t['error']}", t)
-
-        if "resume_args" not in shim:
-            not_claimed("resume", "no resume_args in the definition")
+        init_result = init.get("result") or {}
+        meta_perm = (init_result.get("_meta") or {}).get("permission")
+        if is_acp:  # native agents: the handshake is a probe of its own (shim runs keep the 10 probes)
+            rep.check("handshake", init_result.get("protocolVersion") == 1 and "error" not in init,
+                      f"result={str(init_result)[:160]}")
+        if full:
+            run_full(cl, rep, shim, work, meta_perm, is_acp)
         else:
-            t = turn(cl, sid, RESUME_PROMPT)
-            check("resume", "pineapple" in t["text"].lower() and t["stop"] == "end_turn",
-                  f"stop={t['stop']} err={t['error']} text={t['text'][:60]!r}", t)
-
-        claims_tool = bool(shim.get("text_rule")) or any(r.get("emit") == "tool_start" for r in shim.get("rule", []))
-        if not claims_tool:
-            not_claimed("tool_call", "no tool rule or text_rule in the definition")
-        else:
-            cl.answer = "allow_once"
-            cl.perms = []
-            t = turn(cl, sid, TOOL_PROMPT)
-            body = hello.read_text(encoding="utf-8").strip() if hello.is_file() else None
-            calls = [u for u in t["updates"] if u.get("sessionUpdate") == "tool_call"]
-            check("tool_call", body == "hi" and bool(calls),
-                  f"content={body!r} tool_calls={len(calls)} stop={t['stop']}", t)
-            hello.unlink(missing_ok=True)
-
-        options = [o for o in shim.get("option", [])]
-        if not options:
-            not_claimed("option", "no [[shim.option]] in the definition")
-        for o in options:
-            oid = o["id"]
-            values = [x["value"] for x in cfg.get(oid, {}).get("options", [])]
-            if not values:
-                not_claimed(f"option {oid}", "no values after env expansion")
-                continue
-            failed = []
-            for v in values:
-                r = cl.wait(cl.request("session/set_config_option",
-                                       {"sessionId": sid, "configId": oid, "value": v}), 30)
-                t = turn(cl, sid, TEXT_PROMPT) if "result" in r else {"stop": None, "error": r.get("error")}
-                if "result" not in r or t["stop"] != "end_turn":
-                    failed.append(f"{v}: set={r.get('error') or 'ok'} stop={t['stop']} err={t['error']}")
-            cur = cfg[oid].get("currentValue")
-            if cur is not None:
-                cl.wait(cl.request("session/set_config_option",
-                                   {"sessionId": sid, "configId": oid, "value": cur}), 30)
-            check(f"option {oid}", not failed, f"values={values} " + ("; ".join(failed) or "every turn ended"))
-
-        if meta_perm != "ask":
-            not_claimed("permission allow", f"permission is {meta_perm!r}, not 'ask'")
-            not_claimed("permission deny", f"permission is {meta_perm!r}, not 'ask'")
-        else:
-            hello.unlink(missing_ok=True)
-            cl.perms, cl.answer = [], "allow_once"
-            t = turn(cl, sid, TOOL_PROMPT)
-            body = hello.read_text(encoding="utf-8").strip() if hello.is_file() else None
-            check("permission allow", body == "hi" and len(cl.perms) == 1,
-                  f"content={body!r} asked={len(cl.perms)}", t)
-            hello.unlink(missing_ok=True)
-            cl.perms, cl.answer = [], "reject_once"
-            t = turn(cl, sid, TOOL_PROMPT)
-            check("permission deny", not hello.exists() and len(cl.perms) == 1,
-                  f"file exists={hello.exists()} asked={len(cl.perms)}", t)
-            cl.answer = "allow_once"
-
-        cl.reset()
-        rid = cl.request("session/prompt", {"sessionId": sid, "prompt": [{"type": "text", "text": COUNT_PROMPT}]})
-        cl.wait_chunk(10)  # cancel after the first output, or after 10 s if there is none
-        try:
-            pid = cl.agent_pid()
-            tracked = [pid] + child_pids(pid)
-        except TimeoutError as e:
-            tracked = []
-            add("cancel", "FAIL", repr(e))
-        cl.notify("session/cancel", {"sessionId": sid})
-        resp = cl.wait(rid, 30)
-        stop = (resp.get("result") or {}).get("stopReason")
-        if tracked or stop is not None:
-            start = time.time()
-            while time.time() - start < 5 and any(pid_alive(p) for p in tracked):
-                time.sleep(0.2)
-            left = [p for p in tracked if pid_alive(p)]
-            if stop == "cancelled" and not left:
-                check("cancel", True, f"stop=cancelled pids={tracked} all gone")
-            else:
-                check("cancel", False, f"stop={stop} err={resp.get('error')} pids={tracked} alive={left}")
-
-        if not shim.get("fail_rule"):
-            not_claimed("failure", "no fail_rule in the definition")
-        else:
-            t = turn(cl, sid, FAIL_PROMPT)
-            check("failure", t["stop"] is None and bool(t["error"]),
-                  f"stop={t['stop']} error={(t['error'] or {}).get('message', '')[:120]!r}", t)
+            for probe in LOGIN_PROBES:
+                rep.not_tested(probe, "real agent: only the handshake ran (needs login)")
     except Exception as e:
-        add("lab error", "FAIL", repr(e))
+        rep.add("lab error", "FAIL", repr(e))
     finally:
-        for p in tracked:
-            if pid_alive(p):
-                kill_ours(p)
-        cl.close()
+        if cl is not None:
+            cl.close()
         if server:
             server.shutdown()
         shutil.rmtree(work, ignore_errors=True)
 
-    counts = {s: sum(1 for r in rows if r["status"] == s) for s in ("PASS", "FAIL", "NOT CLAIMED")}
-    report = {"definition": str(def_path), "cli": args.cli, "mock": args.mock, "permission": meta_perm,
-              "counts": counts, "probes": rows}
+    rows = rep.rows
+    counts = {s: sum(1 for r in rows if r["status"] == s)
+              for s in ("PASS", "FAIL", "NOT CLAIMED", "NOT TESTED")}
+    report = {"definition": str(def_path), "cli": args.cli, "mock": args.mock, "driver": shim.get("driver", "rule"),
+              "full_run": full, "permission": meta_perm, "init": init_result, "counts": counts,
+              "probes": rows}
     GEN.mkdir(exist_ok=True)
     report_path = GEN / f"{name}.report.json"
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"\n== scorecard: {name} ({args.cli}) ==")
     for r in rows:
         print(f"  {r['status']:<12} {r['name']}")
-    print(f"  PASS {counts['PASS']}  FAIL {counts['FAIL']}  NOT CLAIMED {counts['NOT CLAIMED']}")
+    print(f"  PASS {counts['PASS']}  FAIL {counts['FAIL']}  NOT CLAIMED {counts['NOT CLAIMED']}  NOT TESTED {counts['NOT TESTED']}")
     print(f"report: {report_path}")
     return 0 if counts["FAIL"] == 0 else 1
 

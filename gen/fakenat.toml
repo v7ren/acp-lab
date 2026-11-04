@@ -1,0 +1,7 @@
+[agent]
+id = "fakenat"
+label = "fakenat (native ACP, found by acp_creator)"
+
+[shim]
+driver = "acp"
+argv = ["python", "D:\\pm-research\\acp-lab\\fake_native_agent.py", "acp"]

@@ -174,3 +174,22 @@ map = { edit = "auto-edit" }
 - If output arrives only at the end, set env to unbuffer it. A Python-based agent needs `PYTHONUNBUFFERED = "1"`.
 - `resume_args` are added from the second turn on. `{cwd}` and `{session}` work in args.
 - If help shows a model or effort flag, add a `[[shim.option]]` for it. `{env:NAME}` reads a value from the environment.
+
+## Driver `acp` (native ACP agents)
+
+Use it when the CLI speaks ACP itself (`<cli> acp`, `--acp`, or `--experimental-acp`). `acp_creator.py` writes this kind of definition when it finds one.
+
+```toml
+[agent]
+id = "example-native"
+label = "Example CLI with its own ACP server"
+
+[shim]
+driver = "acp"
+argv = ["example_cli", "acp"]
+```
+
+- The shim starts the agent's ACP server once per shim and relays lines unchanged both ways. Nothing is translated, so no `rule`, `text_rule`, `ask_rule`, `fail_rule` or `option` keys are needed: the agent's own answers pass through.
+- Its stderr goes to the shim's stderr with an `agent:` prefix. The shim exits when the agent exits.
+- `argv` must start with the CLI command, as for every driver. Use `{dir}` and `{env:NAME}` as elsewhere.
+- `check_def.py` on a real agent runs only the handshake (`initialize`), and marks the other probes NOT TESTED because they need a login. Only `fake_native_agent.py` with `--mock` runs every probe.

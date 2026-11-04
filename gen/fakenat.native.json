@@ -1,0 +1,27 @@
+{
+  "cli": "python fake_native_agent.py",
+  "native": "python fake_native_agent.py acp",
+  "candidates": [
+    {
+      "candidate": "python fake_native_agent.py acp",
+      "argv": [
+        "python",
+        "D:\\pm-research\\acp-lab\\fake_native_agent.py",
+        "acp"
+      ],
+      "handshake": "ok",
+      "result": {
+        "protocolVersion": 1,
+        "agentCapabilities": {
+          "loadSession": false
+        },
+        "_meta": {
+          "permission": "ask"
+        }
+      },
+      "error": null,
+      "stdout_tail": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"protocolVersion\": 1, \"agentCapabilities\": {\"loadSession\": false}, \"_meta\": {\"permission\": \"ask\"}}}",
+      "stderr_tail": ""
+    }
+  ]
+}

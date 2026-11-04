@@ -12,7 +12,7 @@ TOML = os.path.join(HERE, "aider.toml")
 WORK = os.path.join(HERE, "aider-work")
 RESULTS = os.path.join(HERE, "aider-results.txt")
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-DEFAULT_MODEL = "openrouter/deepseek/deepseek-chat"
+DEFAULT_MODEL = "openrouter/deepseek/deepseek-v4.1-flash-1017"
 TURN_WAIT = 60  # seconds per turn
 
 out_lines, results = [], []
@@ -39,6 +39,7 @@ def skip(name, why):
 # ---- mock OpenAI chat completions server (streams SSE in small pieces) ----
 EDIT_BLOCK = "hello.txt\n<<<<<<< SEARCH\n=======\nhi\n>>>>>>> REPLACE\n"
 SHELL_BLOCK = "Here is the command:\n\n```bash\necho marked > marker.txt\n```\n"
+FILE_REPLY = [EDIT_BLOCK]  # file probe reply; check_def sets it from gen/<name>.mock.toml
 
 
 def last_user_text(msgs):
@@ -62,7 +63,7 @@ def mock_pieces(msgs):
     if "count from 1" in low:
         return [f"{n}\n" for n in range(1, 301)], 0.05
     if "hello.txt" in low and "create" in low:
-        return [EDIT_BLOCK[i:i + 10] for i in range(0, len(EDIT_BLOCK), 10)], 0.05
+        return [FILE_REPLY[0][i:i + 10] for i in range(0, len(FILE_REPLY[0]), 10)], 0.05
     if "run marker" in low:
         return [SHELL_BLOCK[i:i + 10] for i in range(0, len(SHELL_BLOCK), 10)], 0.05
     if "what word" in low:  # must find the word in the earlier turns, so history was really sent
@@ -123,7 +124,9 @@ class MockHandler(http.server.BaseHTTPRequestHandler):
             pass  # client went away (cancel test)
 
 
-def start_mock():
+def start_mock(file_reply=None):
+    if file_reply is not None:
+        FILE_REPLY[0] = file_reply
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), MockHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}/v1"

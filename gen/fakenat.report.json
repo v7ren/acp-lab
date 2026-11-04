@@ -1,0 +1,85 @@
+{
+  "definition": "D:\\pm-research\\acp-lab\\gen\\fakenat.toml",
+  "cli": "python fake_native_agent.py",
+  "mock": true,
+  "driver": "acp",
+  "full_run": true,
+  "permission": "ask",
+  "init": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": false
+    },
+    "_meta": {
+      "permission": "ask"
+    }
+  },
+  "counts": {
+    "PASS": 10,
+    "FAIL": 0,
+    "NOT CLAIMED": 0,
+    "NOT TESTED": 0
+  },
+  "probes": [
+    {
+      "name": "handshake",
+      "status": "PASS",
+      "detail": "result={'protocolVersion': 1, 'agentCapabilities': {'loadSession': False}, '_meta': {'permission': 'ask'}}",
+      "output_tail": ""
+    },
+    {
+      "name": "text",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None",
+      "output_tail": "pineapple"
+    },
+    {
+      "name": "resume",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None text='pineapple'",
+      "output_tail": "pineapple"
+    },
+    {
+      "name": "tool_call",
+      "status": "PASS",
+      "detail": "content='hi' tool_calls=1 stop=end_turn",
+      "output_tail": "done"
+    },
+    {
+      "name": "option brain",
+      "status": "PASS",
+      "detail": "values=['fast', 'smart'] every turn ended",
+      "output_tail": ""
+    },
+    {
+      "name": "option depth",
+      "status": "PASS",
+      "detail": "values=['1', '2', '3'] every turn ended",
+      "output_tail": ""
+    },
+    {
+      "name": "permission allow",
+      "status": "PASS",
+      "detail": "content='hi' asked=1",
+      "output_tail": "done"
+    },
+    {
+      "name": "permission deny",
+      "status": "PASS",
+      "detail": "file exists=False asked=1",
+      "output_tail": "not written"
+    },
+    {
+      "name": "cancel",
+      "status": "PASS",
+      "detail": "stop=cancelled err=None (agent kept, one per shim)",
+      "output_tail": ""
+    },
+    {
+      "name": "failure",
+      "status": "PASS",
+      "detail": "stop=None error='fake native: refused (lab)'",
+      "output_tail": ""
+    }
+  ]
+}

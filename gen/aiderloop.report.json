@@ -2,30 +2,42 @@
   "definition": "D:\\pm-research\\acp-lab\\gen\\aiderloop.toml",
   "cli": "D:/pm-research/acp-lab/aider-env/venv/Scripts/aider.exe",
   "mock": true,
+  "driver": "text",
+  "full_run": true,
   "permission": "ask",
+  "init": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": false
+    },
+    "_meta": {
+      "permission": "ask"
+    }
+  },
   "counts": {
     "PASS": 10,
     "FAIL": 0,
-    "NOT CLAIMED": 0
+    "NOT CLAIMED": 0,
+    "NOT TESTED": 0
   },
   "probes": [
     {
       "name": "text",
       "status": "PASS",
       "detail": "stop=end_turn err=None",
-      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\n\r\npineapple\r\n\r\nTokens: 0 sent, 0 received.\r\n"
+      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nNote: in-chat filenames are always relative to the git working dir, not the \r\ncurrent working dir.\r\nCur working dir: D:\\pm-research\\acp-lab\\gen\\work-aiderloop\r\nGit working dir: D:\\pm-research\\acp-lab\r\n\r\npineapple\r\n\r\nTokens: 0 sent, 0 received.\r\n"
     },
     {
       "name": "resume",
       "status": "PASS",
       "detail": "stop=end_turn err=None text='\\r\\nAider v0.86.2\\r\\nModel: openai/mock with diff edit format, r'",
-      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\n\r\npineapple\r\n\r\nTokens: 0 sent, 0 received.\r\n"
+      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\nNote: in-chat filenames are always relative to the git working dir, not the \r\ncurrent working dir.\r\nCur working dir: D:\\pm-research\\acp-lab\\gen\\work-aiderloop\r\nGit working dir: D:\\pm-research\\acp-lab\r\n\r\npineapple\r\n\r\nTokens: 0 sent, 0 received.\r\n"
     },
     {
       "name": "tool_call",
       "status": "PASS",
       "detail": "content='hi' tool_calls=1 stop=end_turn",
-      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\n\r\nhello.txt\r\n<<<<<<< SEARCH\r\n=======\r\nhi\r\n>>>>>>> REPLACE\r\n\r\nTokens: 0 sent, 0 received.\r\n\r\nhello.txt\r\nCreate new file? (Y)es/(N)o [Yes]: Applied edit to hello.txt\r\n"
+      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\nNote: in-chat filenames are always relative to the git working dir, not the \r\ncurrent working dir.\r\nCur working dir: D:\\pm-research\\acp-lab\\gen\\work-aiderloop\r\nGit working dir: D:\\pm-research\\acp-lab\r\n\r\nhello.txt\r\n<<<<<<< SEARCH\r\n=======\r\nhi\r\n>>>>>>> REPLACE\r\n\r\nTokens: 0 sent, 0 received.\r\n\r\nhello.txt\r\nCreate new file? (Y)es/(N)o [Yes]: Applied edit to hello.txt\r\n"
     },
     {
       "name": "option model",
@@ -49,25 +61,25 @@
       "name": "permission allow",
       "status": "PASS",
       "detail": "content='hi' asked=1",
-      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\n\r\nhello.txt\r\n<<<<<<< SEARCH\r\n=======\r\nhi\r\n>>>>>>> REPLACE\r\n\r\nTokens: 0 sent, 0 received.\r\n\r\nhello.txt\r\nCreate new file? (Y)es/(N)o [Yes]: Applied edit to hello.txt\r\n"
+      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\nNote: in-chat filenames are always relative to the git working dir, not the \r\ncurrent working dir.\r\nCur working dir: D:\\pm-research\\acp-lab\\gen\\work-aiderloop\r\nGit working dir: D:\\pm-research\\acp-lab\r\n\r\nhello.txt\r\n<<<<<<< SEARCH\r\n=======\r\nhi\r\n>>>>>>> REPLACE\r\n\r\nTokens: 0 sent, 0 received.\r\n\r\nhello.txt\r\nCreate new file? (Y)es/(N)o [Yes]: Applied edit to hello.txt\r\n"
     },
     {
       "name": "permission deny",
       "status": "PASS",
       "detail": "file exists=False asked=1",
-      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\n\r\nhello.txt\r\n<<<<<<< SEARCH\r\n=======\r\nhi\r\n>>>>>>> REPLACE\r\n\r\nTokens: 0 sent, 0 received.\r\n\r\nhello.txt\r\nCreate new file? (Y)es/(N)o [Yes]: Skipping edits to hello.txt\r\n"
+      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\nNote: in-chat filenames are always relative to the git working dir, not the \r\ncurrent working dir.\r\nCur working dir: D:\\pm-research\\acp-lab\\gen\\work-aiderloop\r\nGit working dir: D:\\pm-research\\acp-lab\r\n\r\nhello.txt\r\n<<<<<<< SEARCH\r\n=======\r\nhi\r\n>>>>>>> REPLACE\r\n\r\nTokens: 0 sent, 0 received.\r\n\r\nhello.txt\r\nCreate new file? (Y)es/(N)o [Yes]: Skipping edits to hello.txt\r\n"
     },
     {
       "name": "cancel",
       "status": "PASS",
-      "detail": "stop=cancelled pids=[82248, 129864, 130740, 101184] all gone",
+      "detail": "stop=cancelled pids=[156896, 99212, 117488, 48904] all gone",
       "output_tail": ""
     },
     {
       "name": "failure",
       "status": "PASS",
       "detail": "stop=None error='agent error: litellm.AuthenticationError: AuthenticationError: OpenAIException - Incorrect '",
-      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\n\r\nlitellm.AuthenticationError: AuthenticationError: OpenAIException - Incorrect \r\nAPI key provided: lab-dummy-key\r\n"
+      "output_tail": "\r\nAider v0.86.2\r\nModel: openai/mock with diff edit format, reasoning medium\r\nGit repo: none\r\nRepo-map: disabled\r\nRestored previous conversation history.\r\nNote: in-chat filenames are always relative to the git working dir, not the \r\ncurrent working dir.\r\nCur working dir: D:\\pm-research\\acp-lab\\gen\\work-aiderloop\r\nGit working dir: D:\\pm-research\\acp-lab\r\n\r\nlitellm.AuthenticationError: AuthenticationError: OpenAIException - Incorrect \r\nAPI key provided: lab-dummy-key\r\n"
     }
   ]
 }

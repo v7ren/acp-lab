@@ -251,12 +251,13 @@ def run_text_turn(sid, rid, text):
     timer = threading.Timer(TURN_TIMEOUT, lambda: proc.poll() is None and kill_tree(proc))
     timer.start()
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-    buf, asked, failed = "", False, None
+    buf, asked, failed, raw_all = "", False, None, ""
     while failed is None:
         data = os.read(proc.stdout.fileno(), 4096)
         if not data:
             break
         chunk = decoder.decode(data)
+        raw_all = (raw_all + chunk)[-400:]  # the agent's stdout tail, for the logs
         if chunk:
             update(sid, {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": chunk}})
         buf += chunk
@@ -291,6 +292,7 @@ def run_text_turn(sid, rid, text):
     rc = proc.wait()
     timer.cancel()
     err_thread.join(5)
+    log("agent stdout tail:", repr(raw_all[-300:]), "rc", rc)
     s["proc"] = None
     s["turns"] += 1
     s["busy"] = False
@@ -303,6 +305,43 @@ def run_text_turn(sid, rid, text):
     else:
         tail = b"".join(err_tail).decode("utf-8", errors="replace")[-500:]
         reply(rid, error={"code": -32603, "message": f"agent exited {rc}: {tail}"})
+
+
+def run_acp():
+    """Driver "acp": one agent process for the whole shim. Lines relay unchanged both ways."""
+    argv = [fill(a, os.getcwd(), "") for a in SHIM["argv"]]
+    env = dict(os.environ)
+    env.update({k: fill(v, os.getcwd(), "") for k, v in SHIM.get("env", {}).items()})
+    proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, encoding="utf-8", env=env, creationflags=NO_WINDOW)
+    log("agent pid", proc.pid)
+
+    def pump_in():  # client -> agent
+        for line in sys.stdin:
+            try:
+                proc.stdin.write(line)
+                proc.stdin.flush()
+            except OSError:
+                break
+        try:
+            proc.stdin.close()  # client gone: the agent should end on its own
+        except OSError:
+            pass
+
+    def pump_err():  # agent stderr -> our stderr, marked
+        for line in proc.stderr:
+            log("agent:", line.rstrip())
+
+    threading.Thread(target=pump_in, daemon=True).start()
+    threading.Thread(target=pump_err, daemon=True).start()
+    for line in proc.stdout:  # agent -> client, unchanged
+        with out_lock:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+    rc = proc.wait()
+    log("agent exited", rc)
+    if proc.poll() is None:
+        kill_tree(proc)
 
 
 def cancel(sid):
@@ -366,6 +405,8 @@ def handle(msg):
 
 
 def main():
+    if SHIM.get("driver") == "acp":
+        return run_acp()
     for raw in sys.stdin:
         try:
             msg = json.loads(raw)
