@@ -1,0 +1,117 @@
+<title>ACP Creator Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one narrow reading column; agent results as a terminal-style scorecard. Grayscale, dense. */
+:root { --bg:#f6f6f7; --panel:#ffffff; --fg:#17181a; --muted:#62656b; --line:#dcdde0; --pass:#17181a; --partial:#6f7278; --fail:#17181a;
+  --sans:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#121315; --panel:#1b1c1f; --fg:#eceded; --muted:#9a9da3; --line:#2e3034; --pass:#eceded; --partial:#9a9da3; --fail:#eceded; color-scheme:dark } }
+:root[data-theme="dark"] { --bg:#121315; --panel:#1b1c1f; --fg:#eceded; --muted:#9a9da3; --line:#2e3034; --pass:#eceded; --partial:#9a9da3; --fail:#eceded; color-scheme:dark }
+body { background:var(--bg); color:var(--fg); font:16px/1.55 var(--sans); }
+.page { max-width:720px; margin:0 auto; padding-block:40px 64px; padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px)); display:grid; gap:36px; }
+.eyebrow { font:500 12px/1 var(--mono); color:var(--muted); letter-spacing:.04em; margin:0 0 12px; }
+h1 { font-size:30px; line-height:1.2; font-weight:600; margin:0; text-wrap:balance; }
+h2 { font-size:18px; font-weight:600; margin:0 0 10px; }
+p { margin:0 0 10px; } ul { margin:0; padding-left:20px; display:grid; gap:6px; }
+code { font:14px var(--mono); }
+section { min-width:0; }
+.lead { font-size:18px; margin-top:14px; }
+.scroll { overflow-x:auto; background:var(--panel); border:1px solid var(--line); border-radius:6px; }
+table { border-collapse:collapse; width:100%; font:13.5px/1.4 var(--mono); font-variant-numeric:tabular-nums; }
+th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { font-weight:500; color:var(--muted); white-space:nowrap; }
+tr:last-child td { border-bottom:0; }
+.s { white-space:nowrap; font-weight:500; }
+.full::before { content:"● "; } .part { color:var(--partial); } .part::before { content:"◐ "; } .none::before { content:"○ "; }
+pre { margin:0; padding:12px; background:var(--panel); border:1px solid var(--line); border-radius:6px; overflow-x:auto; font:13.5px/1.5 var(--mono); }
+.note { color:var(--muted); font-size:14px; margin-top:8px; }
+</style>
+<main class="page">
+<header>
+  <p class="eyebrow">Night of 2026-11-05 · D:\pm-research\acp-lab · not in any app yet</p>
+  <h1>ACP Creator: it works, with limits</h1>
+  <p class="lead">One command now takes a CLI agent and gives it an ACP front. If the agent has ACP, the creator uses it. If not, an agent writes a definition, a checker tests it, and it retries.</p>
+</header>
+
+<section>
+  <h2>In one minute</h2>
+  <ul>
+    <li>Your idea works: a helper agent can create the ACP for a new agent, if it can test and retry.</li>
+    <li>Aider has no ACP. It reached 10 of 10 checks with a generated definition and a fake model.</li>
+    <li>The hand-written Aider definition passed with your real DeepSeek model: 13 pass, 0 fail, 6 skipped.</li>
+    <li>Terminal mode (PTY) works on a fake terminal agent. Real Aider in terminal mode mostly fails so far.</li>
+    <li>Nothing has been tested for stability yet.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Results by agent</h2>
+  <div class="scroll"><table>
+    <tr><th>Agent</th><th>Path</th><th>Result</th><th>Model used</th></tr>
+    <tr><td>Aider</td><td>shim, written by hand</td><td class="s full">13 pass, 6 skipped</td><td>real DeepSeek</td></tr>
+    <tr><td>Aider</td><td>shim, generated with retries</td><td class="s full">10 of 10</td><td>fake</td></tr>
+    <tr><td>Aider</td><td>shim, help text only</td><td class="s part">text + cancel only</td><td>fake</td></tr>
+    <tr><td>Aider</td><td>terminal (PTY)</td><td class="s part">2 pass, 5 fail</td><td>fake</td></tr>
+    <tr><td>gptme (new)</td><td>shim, generated</td><td class="s part">3 pass, 1 doubtful, 1 fail</td><td>fake</td></tr>
+    <tr><td>Toy CLI</td><td>shim, generated first try</td><td class="s full">9 of 9</td><td>none</td></tr>
+    <tr><td>Fake terminal agent</td><td>terminal (PTY), by hand</td><td class="s full">7 pass, 1 not claimed</td><td>none</td></tr>
+    <tr><td>Fake native agent</td><td>ACP pass-through</td><td class="s full">all probes pass</td><td>none</td></tr>
+    <tr><td>Kimi, OpenCode, Kilo, Gemini</td><td>native ACP found</td><td class="s part">handshake only</td><td>none</td></tr>
+    <tr><td>Kiro, Copilot</td><td>native ACP missed</td><td class="s none">would use the shim</td><td>none</td></tr>
+  </table></div>
+  <p class="note">● works ◐ partly ○ missed. I reran these myself, except the Aider PTY row, which comes from the agent's report. For gptme my rerun was weaker than the agent's report and its card, so the table shows my result.</p>
+</section>
+
+<section>
+  <h2>What a shim can really give</h2>
+  <div class="scroll"><table>
+    <tr><th>Feature</th><th>Plain CLI agent</th></tr>
+    <tr><td>Text, cancel, resume</td><td>Usually real</td></tr>
+    <tr><td>Model, effort, mode</td><td>Real if the agent has flags. Model change proven with the fake model only</td></tr>
+    <tr><td>Permission</td><td>Real only if the agent stops and asks. Aider asks for new files and shell commands, not every edit</td></tr>
+    <tr><td>Tool calls</td><td>Read from text after the fact, unless the agent gives JSON</td></tr>
+    <tr><td>Diffs, plans, usage, images</td><td>Mostly missing. Claude's own adapter has these</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>Try this first</h2>
+  <p>This reruns the creator proofs, with no key and no cost:</p>
+  <pre>python D:\pm-research\acp-lab\run_creator_lab.py</pre>
+  <p class="note">Expect 4 PASS lines. The full findings are in D:\pm-research\ACP-ANY-AGENT.md.</p>
+</section>
+
+<section>
+  <h2>Bugs found and fixed</h2>
+  <ul>
+    <li>Aider could fail its login while the shim reported a normal finish.</li>
+    <li>A shim bug crashed turns on some agents. It may have caused the Aider "hang" I blamed on the help text.</li>
+    <li>The detector could not run npm <code>.cmd</code> commands, so it missed four native agents' help.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Still open</h2>
+  <ul>
+    <li>Real model: permission deny, shell permission, model change and effort are not proven yet.</li>
+    <li>The real helper was a Haiku subagent. Running <code>claude</code> by script would need your login and usage.</li>
+    <li>gptme resume may be replayed history, and its failure check fails. Its saved card is out of date.</li>
+    <li>Hooks and transcript reading were not built.</li>
+    <li>This is a lab in Python. Nothing is in the three apps.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Defaults I chose</h2>
+  <ul>
+    <li>A helper writes a definition file, not code. It is safer and the checker can grade it.</li>
+    <li>If the shim can't ask, it says so. It never auto-approves on its own.</li>
+    <li>Real native agents get only the first ACP hello, with an empty home folder.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Clean up</h2>
+  <p>0 MB freed. I kept 815 MB of test installs (<code>aider-env</code>, <code>gptme-env</code>, <code>pty-env</code>) because all are regenerable and tests still use them. No force deletes at night. gptme's test logs, 188 KB, are still in <code>AppData\Local\gptme</code>, with a copy in <code>D:\pm-trash</code>.</p>
+</section>
+</main>
