@@ -13,6 +13,7 @@ driver "acp" with fake_native_agent.py and --mock: every probe runs through the 
 Each probe prints PASS, FAIL, NOT CLAIMED or NOT TESTED. Writes gen/<def name>.report.json.
 Exit 0 only if no FAIL. The turns run in a fresh work folder gen/work-<name>, removed afterwards.
 """
+import sys as _s; _s.stdout.reconfigure(encoding="utf-8", errors="replace")
 import argparse
 import json
 import os

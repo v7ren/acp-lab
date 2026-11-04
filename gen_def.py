@@ -29,7 +29,10 @@ def read(name):
 def resolve_cli(cli):
     """Bare names may be .cmd shims on Windows; give the full path so no shell is needed."""
     first, *rest = cli.split()
-    return " ".join([(shutil.which(first) or first).replace("\\", "/")] + rest)
+    found = shutil.which(first) or ""
+    if found.lower().endswith((".cmd", ".bat")) and " " not in found:
+        first = found.replace("\\", "/")
+    return " ".join([first] + rest)
 
 
 def run_help(cli, help_arg):

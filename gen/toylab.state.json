@@ -1,13 +1,13 @@
 {
   "name": "toylab",
-  "cli": "C:/Program Files/Python314/python.EXE toy_agent.py",
+  "cli": "python toy_agent.py",
   "mock": false,
   "rounds": 6,
   "mode": "shim",
   "phase": "done",
-  "round": 6,
-  "best_round": 1,
-  "best_pass": 0,
+  "round": 2,
+  "best_round": 2,
+  "best_pass": 9,
   "history": [
     {
       "round": 1,
@@ -16,28 +16,8 @@
     },
     {
       "round": 2,
-      "pass": 0,
-      "fail": 1
-    },
-    {
-      "round": 3,
-      "pass": 0,
-      "fail": 1
-    },
-    {
-      "round": 4,
-      "pass": 0,
-      "fail": 1
-    },
-    {
-      "round": 5,
-      "pass": 0,
-      "fail": 1
-    },
-    {
-      "round": 6,
-      "pass": 0,
-      "fail": 1
+      "pass": 9,
+      "fail": 0
     }
   ]
 }

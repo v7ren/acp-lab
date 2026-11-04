@@ -1,20 +1,78 @@
 {
   "definition": "D:\\pm-research\\acp-lab\\gen\\toylab.toml",
-  "cli": "C:/Program Files/Python314/python.EXE toy_agent.py",
+  "cli": "python toy_agent.py",
   "mock": false,
-  "driver": "",
-  "init": {},
+  "driver": "rule",
+  "full_run": true,
+  "permission": "ask",
+  "init": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": false
+    },
+    "_meta": {
+      "permission": "ask"
+    }
+  },
   "counts": {
-    "PASS": 0,
-    "FAIL": 1,
+    "PASS": 9,
+    "FAIL": 0,
     "NOT CLAIMED": 0,
     "NOT TESTED": 0
   },
   "probes": [
     {
-      "name": "definition",
-      "status": "FAIL",
-      "detail": "refused: argv starts with ['python', 'D:\\\\pm-research\\\\acp-lab\\\\gen/../toy_agent.py', 'talk'], not with the --cli command ['C:/Program', 'Files/Python314/python.EXE', 'toy_agent.py']",
+      "name": "text",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None",
+      "output_tail": "pineapple"
+    },
+    {
+      "name": "resume",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None text='pineapple'",
+      "output_tail": "pineapple"
+    },
+    {
+      "name": "tool_call",
+      "status": "PASS",
+      "detail": "content='hi' tool_calls=1 stop=end_turn",
+      "output_tail": "done"
+    },
+    {
+      "name": "option brain",
+      "status": "PASS",
+      "detail": "values=['fast', 'smart'] every turn ended",
+      "output_tail": ""
+    },
+    {
+      "name": "option depth",
+      "status": "PASS",
+      "detail": "values=['1', '2', '3'] every turn ended",
+      "output_tail": ""
+    },
+    {
+      "name": "permission allow",
+      "status": "PASS",
+      "detail": "content='hi' asked=1",
+      "output_tail": "done"
+    },
+    {
+      "name": "permission deny",
+      "status": "PASS",
+      "detail": "file exists=False asked=1",
+      "output_tail": "done"
+    },
+    {
+      "name": "cancel",
+      "status": "PASS",
+      "detail": "stop=cancelled pids=[2092, 35352] all gone",
+      "output_tail": ""
+    },
+    {
+      "name": "failure",
+      "status": "PASS",
+      "detail": "stop=None error='agent error: {\"kind\": \"oops\", \"why\": \"toy backend refused the request (lab)\"}'",
       "output_tail": ""
     }
   ]

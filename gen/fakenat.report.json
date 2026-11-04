@@ -1,6 +1,6 @@
 {
   "definition": "D:\\pm-research\\acp-lab\\gen\\fakenat.toml",
-  "cli": "C:/Program Files/Python314/python.EXE fake_native_agent.py",
+  "cli": "python fake_native_agent.py",
   "mock": true,
   "driver": "acp",
   "full_run": true,

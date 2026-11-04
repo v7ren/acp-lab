@@ -15,6 +15,7 @@ Usage:
 
 Every definition must start with the given CLI command; check_def refuses anything else.
 """
+import sys as _s; _s.stdout.reconfigure(encoding="utf-8", errors="replace")
 import argparse
 import json
 import os

@@ -1,17 +1,25 @@
 # toylab: ACP card
 
-- Source CLI: `C:/Program Files/Python314/python.EXE toy_agent.py`
+- Source CLI: `python toy_agent.py`
 - Mode: **shim**, driver `rule`. The shim translates the CLI's output.
-- Rounds used: 6 of 6 (kept round 1)
+- Rounds used: 2 of 6 (kept round 2)
 - Definition: `gen/toylab.toml`
 - Checked: no mock
-- Totals: PASS 0, FAIL 1, NOT CLAIMED 0, NOT TESTED 0
+- Totals: PASS 9, FAIL 0, NOT CLAIMED 0, NOT TESTED 0
 
 ## Capabilities
 
 | Capability | Status | Note |
 |---|---|---|
-| definition | FAIL | refused: argv starts with ['python', 'D:\\pm-research\\acp-lab\\gen/../toy_agent.py', 'talk'], not with the --cli command ['C:/Program', 'Files/Python |
+| text | REAL | stop=end_turn err=None |
+| resume | REAL | stop=end_turn err=None text='pineapple' |
+| tool_call | REAL | content='hi' tool_calls=1 stop=end_turn |
+| option brain | REAL | values=['fast', 'smart'] every turn ended |
+| option depth | REAL | values=['1', '2', '3'] every turn ended |
+| permission allow | REAL | content='hi' asked=1 |
+| permission deny | REAL | file exists=False asked=1 |
+| cancel | REAL | stop=cancelled pids=[2092, 35352] all gone |
+| failure | REAL | stop=None error='agent error: {"kind": "oops", "why": "toy backend refused the request (lab)"}' |
 
 ## Adapter-style extras missing
 
@@ -29,8 +37,4 @@ ACP client command (one agent process per shim, the shim relays lines unchanged 
 ## Rounds
 
 - round 1: PASS 0, FAIL 1
-- round 2: PASS 0, FAIL 1
-- round 3: PASS 0, FAIL 1
-- round 4: PASS 0, FAIL 1
-- round 5: PASS 0, FAIL 1
-- round 6: PASS 0, FAIL 1
+- round 2: PASS 9, FAIL 0

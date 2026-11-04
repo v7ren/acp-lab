@@ -4,4 +4,4 @@ label = "fakenat (native ACP, found by acp_creator)"
 
 [shim]
 driver = "acp"
-argv = ["C:/Program", "Files/Python314/python.EXE", "D:\\pm-research\\acp-lab\\fake_native_agent.py", "acp"]
+argv = ["python", "D:\\pm-research\\acp-lab\\fake_native_agent.py", "acp"]

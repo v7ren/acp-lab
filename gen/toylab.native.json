@@ -1,12 +1,11 @@
 {
-  "cli": "C:/Program Files/Python314/python.EXE toy_agent.py",
+  "cli": "python toy_agent.py",
   "native": null,
   "candidates": [
     {
-      "candidate": "C:/Program Files/Python314/python.EXE toy_agent.py acp",
+      "candidate": "python toy_agent.py acp",
       "argv": [
-        "C:/Program",
-        "Files/Python314/python.EXE",
+        "python",
         "D:\\pm-research\\acp-lab\\toy_agent.py",
         "acp"
       ],

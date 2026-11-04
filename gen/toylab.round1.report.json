@@ -1,9 +1,19 @@
 {
   "definition": "D:\\pm-research\\acp-lab\\gen\\toylab.toml",
-  "cli": "C:/Program Files/Python314/python.EXE toy_agent.py",
+  "cli": "python toy_agent.py",
   "mock": false,
-  "driver": "",
-  "init": {},
+  "driver": "rule",
+  "full_run": true,
+  "permission": "ask",
+  "init": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": false
+    },
+    "_meta": {
+      "permission": "ask"
+    }
+  },
   "counts": {
     "PASS": 0,
     "FAIL": 1,
@@ -12,10 +22,10 @@
   },
   "probes": [
     {
-      "name": "definition",
+      "name": "lab error",
       "status": "FAIL",
-      "detail": "refused: argv starts with ['python', 'D:\\\\pm-research\\\\acp-lab\\\\gen/../toy_agent.py', 'talk'], not with the --cli command ['C:/Program', 'Files/Python314/python.EXE', 'toy_agent.py']",
-      "output_tail": ""
+      "detail": "TypeError('sequence item 0: expected str instance, NoneType found')",
+      "output_tail": "\n--- agent stdout (last lines as received) ---\n{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"protocolVersion\": 1, \"agentCapabilities\": {\"loadSession\": false}, \"_meta\": {\"permission\": \"ask\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 2, \"result\": {\"sessionId\": \"sess_467655736d69\", \"configOptions\": [{\"id\": \"brain\", \"name\": \"Brain\", \"category\": \"model\", \"type\": \"select\", \"currentValue\": \"fast\", \"options\": [{\"value\": \"fast\", \"name\": \"fast\"}, {\"value\": \"smart\", \"name\": \"smart\"}]}, {\"id\": \"depth\", \"name\": \"Depth\", \"category\": \"thought_level\", \"type\": \"select\", \"currentValue\": \"1\", \"options\": [{\"value\": \"1\", \"name\": \"1\"}, {\"value\": \"2\", \"name\": \"2\"}, {\"value\": \"3\", \"name\": \"3\"}]}]}}\n{\"jsonrpc\": \"2.0\", \"method\": \"session/update\", \"params\": {\"sessionId\": \"sess_467655736d69\", \"update\": {\"sessionUpdate\": \"agent_message_chunk\", \"content\": {\"type\": \"text\", \"text\": null}}}}\n{\"jsonrpc\": \"2.0\", \"id\": 3, \"result\": {\"stopReason\": \"end_turn\"}}\n--- shim and agent stderr ---\n[shim] agent pid 88672\n[shim] agent session None"
     }
   ]
 }
