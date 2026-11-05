@@ -1,0 +1,136 @@
+"""check_adapter_mock.py: scripted OpenAI-style chat server for check_adapter.py. Lab only.
+
+Localhost only, random free port. Each reply is chosen by a PROBE-* token in the last user
+message (see reply_for). Every request body is recorded so probes can check what the adapter sent.
+Copied and extended from run_aider_lab.py (MockHandler): per-probe scripted replies instead of
+the fixed set, and the full request body kept.
+"""
+import http.server
+import json
+import threading
+import time
+
+# Aider SEARCH/REPLACE blocks. An empty SEARCH creates a new file.
+AIDER_EDIT = "hello.txt\n<<<<<<< SEARCH\nhello\n=======\nhi\n>>>>>>> REPLACE\n"
+AIDER_CREATE = "new.txt\n<<<<<<< SEARCH\n=======\nhi\n>>>>>>> REPLACE\n"
+SHELL = "Here is the command:\n\n```bash\necho marked > marker.txt\n```\n"
+STREAM = "The quick brown fox jumps over the lazy dog. "
+
+
+def _pieces(text, size):
+    return [text[i:i + size] for i in range(0, len(text), size)]
+
+
+def _last_user(msgs):
+    for m in reversed(msgs):
+        if m.get("role") == "user":
+            c = m.get("content")
+            if isinstance(c, list):
+                c = "".join(p.get("text", "") for p in c if isinstance(p, dict))
+            return c or ""
+    return ""
+
+
+def reply_for(msgs):
+    """Return (pieces, seconds between pieces, http status) for the scripted reply."""
+    text = _last_user(msgs)
+    if "PROBE-FAIL" in text:
+        return [], 0.0, 401
+    if "PROBE-STREAM" in text:
+        return _pieces(STREAM, 3), 0.15, 200
+    if "PROBE-COUNT" in text:
+        return [f"{n}\n" for n in range(1, 301)], 0.05, 200
+    if "PROBE-EDIT" in text:
+        return _pieces(AIDER_EDIT, 12), 0.02, 200
+    if "PROBE-CREATE" in text:
+        return _pieces(AIDER_CREATE, 12), 0.02, 200
+    if "PROBE-SHELL" in text:
+        return _pieces(SHELL, 12), 0.02, 200
+    if "What word did you just reply with" in text:
+        said = any(m.get("role") == "assistant" and "pineapple" in str(m.get("content", "")).lower()
+                   for m in msgs)
+        word = "pineapple" if said else "I do not know"
+        return _pieces(word, 3), 0.05, 200
+    if "PROBE-TEXT" in text:
+        return _pieces("pineapple", 3), 0.05, 200
+    return ["ok"], 0.0, 200
+
+
+class Mock:
+    def __init__(self):
+        self.requests = []
+        self._lock = threading.Lock()
+        mock = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def _write(self, data):
+                self.wfile.write(data.encode("utf-8"))
+                self.wfile.flush()
+
+            def do_POST(self):
+                size = int(self.headers.get("Content-Length", 0) or 0)
+                try:
+                    body = json.loads(self.rfile.read(size) or b"{}")
+                except ValueError:
+                    body = {}
+                with mock._lock:
+                    mock.requests.append(body)
+                pieces, pause, status = reply_for(body.get("messages", []))
+                if status != 200:
+                    err = json.dumps({"error": {"message": "Incorrect API key provided: sk-checker-fake",
+                                                "type": "invalid_request_error",
+                                                "code": "invalid_api_key"}}).encode("utf-8")
+                    self.send_response(status)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(err)))
+                    self.end_headers()
+                    self.wfile.write(err)
+                    return
+                try:
+                    if body.get("stream"):
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/event-stream")
+                        self.send_header("Cache-Control", "no-cache")
+                        self.end_headers()
+                        for i, piece in enumerate(pieces):
+                            delta = {"role": "assistant", "content": piece} if i == 0 else {"content": piece}
+                            obj = {"id": "chatcmpl-check", "object": "chat.completion.chunk", "created": 0,
+                                   "model": body.get("model"),
+                                   "choices": [{"index": 0, "delta": delta, "finish_reason": None}]}
+                            self._write(f"data: {json.dumps(obj)}\n\n")
+                            time.sleep(pause)
+                        last = {"id": "chatcmpl-check", "object": "chat.completion.chunk", "created": 0,
+                                "model": body.get("model"),
+                                "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+                        self._write(f"data: {json.dumps(last)}\n\ndata: [DONE]\n\n")
+                    else:
+                        data = json.dumps({"id": "chatcmpl-check", "object": "chat.completion", "created": 0,
+                                           "model": body.get("model"),
+                                           "choices": [{"index": 0, "finish_reason": "stop",
+                                                        "message": {"role": "assistant",
+                                                                    "content": "".join(pieces)}}]})
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json")
+                        self.end_headers()
+                        self._write(data)
+                except OSError:
+                    pass  # the adapter went away (cancel or kill)
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}/v1"
+
+    def count(self):
+        with self._lock:
+            return len(self.requests)
+
+    def since(self, index):
+        with self._lock:
+            return list(self.requests[index:])
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
