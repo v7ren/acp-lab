@@ -52,7 +52,7 @@ pre { margin:0; padding:12px; background:var(--panel); border:1px solid var(--li
     <tr><td>Aider</td><td>shim, generated with retries</td><td class="s full">10 of 10</td><td>fake</td></tr>
     <tr><td>Aider</td><td>shim, help text only</td><td class="s part">text + cancel only</td><td>fake</td></tr>
     <tr><td>Aider</td><td>terminal (PTY)</td><td class="s part">2 pass, 5 fail</td><td>fake</td></tr>
-    <tr><td>gptme (new)</td><td>shim, generated</td><td class="s part">3 pass, 1 doubtful, 1 fail</td><td>fake</td></tr>
+    <tr><td>gptme (has its own ACP, missed)</td><td>shim, generated</td><td class="s part">3 pass, 1 doubtful, 1 fail</td><td>fake</td></tr>
     <tr><td>Toy CLI</td><td>shim, generated first try</td><td class="s full">9 of 9</td><td>none</td></tr>
     <tr><td>Fake terminal agent</td><td>terminal (PTY), by hand</td><td class="s full">7 pass, 1 not claimed</td><td>none</td></tr>
     <tr><td>Fake native agent</td><td>ACP pass-through</td><td class="s full">all probes pass</td><td>none</td></tr>
@@ -86,7 +86,7 @@ pre { margin:0; padding:12px; background:var(--panel); border:1px solid var(--li
   <ul>
     <li>Aider could fail its login while the shim reported a normal finish.</li>
     <li>A shim bug crashed turns on some agents. It may have caused the Aider "hang" I blamed on the help text.</li>
-    <li>The detector could not run npm <code>.cmd</code> commands, so it missed four native agents' help.</li>
+    <li>The detector could not run npm <code>.cmd</code> commands, so it missed three native agents' help (OpenCode, Kilo, Gemini).</li>
   </ul>
 </section>
 
@@ -95,6 +95,7 @@ pre { margin:0; padding:12px; background:var(--panel); border:1px solid var(--li
   <ul>
     <li>Real model: permission deny, shell permission, model change and effort are not proven yet.</li>
     <li>The real helper was a Haiku subagent. Running <code>claude</code> by script would need your login and usage.</li>
+    <li>Correction: gptme is not a non-ACP agent. It ships a <code>gptme-acp</code> command, as an optional extra that was not installed here. The detector missed it because <code>gptme --help</code> crashed in this install and the detector does not look for separate commands. Aider is the only real non-ACP agent tested.</li>
     <li>gptme resume may be replayed history, and its failure check fails. Its saved card is out of date.</li>
     <li>Hooks and transcript reading were not built.</li>
     <li>This is a lab in Python. Nothing is in the three apps.</li>
