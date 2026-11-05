@@ -39,12 +39,22 @@ SNAP_MAX_FILES = 3000
 SNAP_TEXT_MAX = 256 * 1024
 READ_MAX = 256 * 1024
 TOKEN_RE = re.compile(r"[^\s'\"`<>()\[\]{},;]+")
+SURR_RE = re.compile(r"[\ud800-\udfff]")  # lone surrogates cannot be encoded as UTF-8
+
+
+def clean_text(s):
+    return SURR_RE.sub("�", s)
 
 _send_lock = threading.Lock()
 _pending = {}
 _pending_lock = threading.Lock()
 _next_req_id = [1000]
 sessions = {}
+_state_lock = threading.Lock()  # guards sess.turn; never held while sending
+
+
+class _Cancelled(Exception):
+    """Raised inside run_turn to leave the turn body when cancel arrived before the model call."""
 
 
 def log(*parts):
@@ -52,7 +62,7 @@ def log(*parts):
 
 
 def send(msg):
-    data = (json.dumps(msg, ensure_ascii=False) + "\n").encode("utf-8")
+    data = (clean_text(json.dumps(msg, ensure_ascii=False)) + "\n").encode("utf-8")
     with _send_lock:
         _PROTO.write(data)
         _PROTO.flush()
@@ -96,6 +106,7 @@ class Session:
         self.turn = None
         self.worker = None
         self.oi = None
+        self.running_code = False  # True while an allowed code block is running in OI
 
 
 def client_request(method, params, cancelled):
@@ -271,6 +282,11 @@ def make_interpreter(sess):
     # models get an "execute" tool; their tool-call arguments are turned into the same fence
     # form in completions() below, so one permission gate sees every kind of code.
     llm.supports_functions = False
+    # OI trims the request to context_window and silently drops the oldest text. Turn that off:
+    # the full prompt is sent, and one too big for the real model comes back as a model error.
+    llm.context_window = None
+    disable_stream_token_count()
+    disable_context_trim()
 
     def completions(**params):
         # Effort goes in the request body, read at request time so a change applies to the next call.
@@ -304,6 +320,40 @@ EXEC_TOOL = {
         },
     },
 }
+
+
+_stream_patched = [False]
+
+
+def disable_stream_token_count():
+    """litellm counts tokens over the whole reply when a stream ends, only for usage and cost.
+    tiktoken takes about 15 s on a 200 KB unbroken line and overflows its stack on a 1 MB reply,
+    which stalls or kills the turn. OI does not use that usage figure, so it is skipped here."""
+    if _stream_patched[0]:
+        return
+    _stream_patched[0] = True
+    try:
+        from litellm.litellm_core_utils import streaming_chunk_builder_utils as scu
+        from litellm.types.utils import Usage
+
+        def calculate_usage(self, chunks, model, completion_output, messages=None,
+                            reasoning_tokens=None):
+            return Usage()
+
+        scu.ChunkProcessor.calculate_usage = calculate_usage
+    except Exception:
+        log("could not disable stream token counting:", traceback.format_exc())
+
+
+def disable_context_trim():
+    """OI's llm.run trims the request to a token budget (8000 tokens when the model is unknown) and
+    drops the oldest text without saying so. Replace the trim with a no-op: the full text is sent,
+    and a request too big for the real model fails with the provider's own error."""
+    try:
+        import tokentrim
+        tokentrim.trim = lambda messages, *args, **kwargs: messages
+    except Exception:
+        log("could not disable context trimming:", traceback.format_exc())
 
 
 def _field(obj, name):
@@ -383,16 +433,34 @@ def tool_calls_as_fences(stream):
             yield {"choices": [{"index": 0, "delta": {"content": fence}}]}
 
 
+def run_turn_safe(sess, turn, text):
+    """Runs run_turn. A BaseException from a native library (not an Exception) still gets one reply."""
+    try:
+        run_turn(sess, turn, text)
+    except BaseException as e:
+        log("turn failed:", repr(e)[:300])
+        with _state_lock:
+            if sess.turn is turn:
+                sess.turn = None
+        if turn.cancelled.is_set():
+            turn.finish({"stopReason": "cancelled"})
+        else:
+            turn.finish(error={"code": -32603, "message": f"model error: {type(e).__name__}"})
+
+
 def run_turn(sess, turn, text):
     gen = None
     denied = False
     open_tool = None
     prev_cwd = os.getcwd()
+    mark = len(sess.oi.messages)  # messages before this turn, for rollback
+    result, error = None, None
     try:
+        drain_stale_output(sess)
         os.chdir(sess.cwd)
         message = attach_mentions(sess, turn, text)
         if turn.cancelled.is_set():
-            return
+            raise _Cancelled()
         gen = sess.oi.chat(message, display=False, stream=True)
         for chunk in gen:
             if turn.cancelled.is_set():
@@ -421,12 +489,14 @@ def run_turn(sess, turn, text):
                     break
                 tool_update(sess, turn, tid, "in_progress")
                 open_tool = (tid, before)
+                sess.running_code = True
                 continue
             if chunk.get("type") == "console" and chunk.get("format") == "output":
                 log("code output:", str(content)[:300].replace("\n", " | "))
             if chunk.get("format") == "active_line" and content is None and open_tool:
                 tid, before = open_tool
                 open_tool = None
+                sess.running_code = False
                 diffs = file_changes(sess.cwd, before)
                 locs = [{"path": d["path"]} for d in diffs]
                 tool_update(sess, turn, tid, "completed", diffs or None, locs or None)
@@ -441,16 +511,15 @@ def run_turn(sess, turn, text):
             diffs = file_changes(sess.cwd, before)
             tool_update(sess, turn, tid, "completed", diffs or None,
                         [{"path": d["path"]} for d in diffs] or None)
-        if turn.cancelled.is_set():
-            turn.finish({"stopReason": "cancelled"})
-        else:
-            turn.finish({"stopReason": "end_turn"})
+        result = {"stopReason": "cancelled" if turn.cancelled.is_set() else "end_turn"}
+    except _Cancelled:
+        result = {"stopReason": "cancelled"}
     except Exception as e:
         log("turn error:", traceback.format_exc())
         if turn.cancelled.is_set():
-            turn.finish({"stopReason": "cancelled"})
+            result = {"stopReason": "cancelled"}
         else:
-            turn.finish(error={"code": -32603, "message": f"model error: {str(e)[:500]}"})
+            error = {"code": -32603, "message": f"model error: {str(e)[:500]}"}
     finally:
         if gen is not None:
             try:
@@ -459,15 +528,28 @@ def run_turn(sess, turn, text):
                 pass
         if sess.oi is not None:
             sess.oi.responding = False
+            # A cancelled or failed turn, or one with no reply at all, leaves nothing in the
+            # conversation the next turn sends. A bare user message would be merged into the next one.
+            no_reply = len(sess.oi.messages) <= mark + 1
+            if error is not None or not result or result.get("stopReason") != "end_turn" or no_reply:
+                try:
+                    del sess.oi.messages[mark:]
+                except Exception:
+                    pass
+        sess.running_code = False
         try:
             os.chdir(prev_cwd)
         except OSError:
             pass
-        with _send_lock:
+        with _state_lock:
             if sess.turn is turn:
                 sess.turn = None
         if denied:
             log("code rejected; turn ends without running it")
+    # The reply goes out only after the turn state is cleared, so the client's next prompt is accepted.
+    if result is None and error is None:
+        error = {"code": -32603, "message": "turn ended without a result"}
+    turn.finish(result, error)
 
 
 def config_options(sess):
@@ -527,11 +609,11 @@ def handle_request(msg):
             if sess.worker.is_alive():
                 rpc_error(req_id, -32000, "the previous cancelled turn is still stopping")
                 return
-        text = "".join(b.get("text", "") for b in params.get("prompt", [])
-                       if isinstance(b, dict) and b.get("type") == "text")
+        text = clean_text("".join(b.get("text", "") for b in params.get("prompt", [])
+                                  if isinstance(b, dict) and b.get("type") == "text"))
         turn = Turn(req_id)
         sess.turn = turn
-        sess.worker = threading.Thread(target=run_turn, args=(sess, turn, text), daemon=True)
+        sess.worker = threading.Thread(target=run_turn_safe, args=(sess, turn, text), daemon=True)
         sess.worker.start()
         return
 
@@ -559,14 +641,99 @@ def handle_request(msg):
         rpc_error(req_id, -32601, f"method not supported: {method}")
 
 
+def drain_stale_output(sess):
+    """Drop output lines left in OI's queues by a stopped process, so they never reach a new turn.
+    Only called when no turn is running (the prompt handler joins the old worker first)."""
+    for lang in list(_active_languages(sess).values()):
+        q = getattr(lang, "output_queue", None)
+        while q is not None and not q.empty():
+            try:
+                q.get_nowait()
+            except Exception:
+                break
+
+
+def _active_languages(sess):
+    try:
+        return sess.oi.computer.terminal._active_languages
+    except AttributeError:
+        return {}
+
+
+def _language_process(lang):
+    """The OS process a language runs code in: the shell/subprocess Popen, or the Jupyter kernel."""
+    proc = getattr(lang, "process", None)
+    if proc is not None:
+        return proc
+    km = getattr(lang, "km", None)
+    if km is None:
+        return None
+    prov = getattr(km, "provisioner", None)
+    return getattr(prov, "process", None) or getattr(km, "kernel", None)
+
+
+def stop_running_code(sess):
+    """Kill the code OI is running for this session: each tracked language process and its whole
+    tree (children first), then let OI's output loop end. Only PIDs of processes this adapter started."""
+    try:
+        import psutil
+    except ImportError:
+        psutil = None
+    registry = _active_languages(sess)
+    for name, lang in list(registry.items()):
+        proc = _language_process(lang)
+        if proc is None:
+            continue  # not started: no process of this adapter to kill
+        victims = []
+        if psutil is not None:
+            try:
+                root = psutil.Process(proc.pid)
+                victims = root.children(recursive=True) + [root]
+            except Exception:
+                victims = []
+        for p in victims:
+            try:
+                p.kill()
+            except Exception:
+                pass
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            pass
+        log("cancel: killed code process tree", name, [p.pid for p in victims] or [proc.pid])
+        # Drop the language so the next code block starts a fresh process with a fresh output queue.
+        # Output still in the old queue can then never reach a later turn.
+        if registry.get(name) is lang:
+            del registry[name]
+        done = getattr(lang, "done", None)
+        if done is not None:
+            done.set()  # ends OI's output loop for the killed block (subprocess languages)
+        if hasattr(lang, "finish_flag"):
+            lang.finish_flag = True  # ends OI's loop for the killed kernel (Jupyter/Python)
+
+
 def handle_cancel(params):
     sess = sessions.get(params.get("sessionId"))
-    turn = sess.turn if sess else None
-    if turn is not None:
-        turn.cancelled.set()
-        turn.finish({"stopReason": "cancelled"})
-        # The turn is over for the client now. The worker thread is joined before the next prompt.
+    if sess is None:
+        return
+    with _state_lock:
+        turn = sess.turn
+        if turn is None:
+            return
+        # Clear the turn before the cancel reply goes out, so the next prompt is accepted.
         sess.turn = None
+    turn.cancelled.set()
+    if sess.running_code:
+        try:
+            stop_running_code(sess)
+        except Exception:
+            log("cancel: stop failed:", traceback.format_exc())
+    # The worker thread is joined before the next prompt, so its rollback happens first.
+    turn.finish({"stopReason": "cancelled"})
 
 
 def dispatch(msg):
@@ -611,7 +778,10 @@ def main():
         try:
             msg = json.loads(line)
         except ValueError:
-            log("bad input line ignored")
+            rpc_error(None, -32700, "parse error: line is not valid JSON")
+            continue
+        if not isinstance(msg, dict):
+            rpc_error(None, -32600, "invalid request: a JSON-RPC message is an object")
             continue
         try:
             dispatch(msg)

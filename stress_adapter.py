@@ -75,6 +75,10 @@ def respond(text, pack=None):
         d["pieces"] = ["a\ud800b"]
     elif "S-SHELL-SLEEP" in text:
         d["pieces"] = [pack["shell"]("ping -n 121 127.0.0.1 > nul")]
+    elif "S-PY-SLEEP" in text:
+        d["pieces"] = ["```python\nimport subprocess, time\n"
+                       "subprocess.Popen(['ping', '-n', '121', '127.0.0.1'], creationflags=0x08000000)\n"
+                       "time.sleep(120)\n```\n"]
     elif m:
         d["pieces"] = [pack["create"](m.group(1))]
     return d
@@ -283,6 +287,20 @@ def alive_names(pids):
     return {p: seen[p] for p in pids if p in seen}
 
 
+def describe_pids(pids):
+    """'pid:image parent=ppid(image)' for each PID, from one process table and one tasklist call."""
+    if not pids:
+        return []
+    table = process_table()
+    parent = {kid: par for par, kids in table.items() for kid in kids}
+    names = alive_names(sorted(set(pids) | {parent[p] for p in pids if p in parent}))
+    out = []
+    for pid in pids:
+        par = parent.get(pid)
+        out.append(f"{pid}:{names.get(pid, '?')} parent={par}({names.get(par, '?')})")
+    return out
+
+
 def alive_set(pids):
     return set(alive_names(list(pids)))
 
@@ -395,12 +413,13 @@ class Lab:
             time.sleep(0.2)
         ad.stopped = True
         left = sorted(alive_set(list(ad.known)))
+        notes = describe_pids(left)  # image and parent of each PID still alive when stop began
         for pid in left:
             kill_pid(pid)
         if ad.p.poll() is None:
             kill_pid(ad.p.pid)
-        self.orphans += left
-        return left
+        self.orphans += notes
+        return notes
 
     def sweep(self):
         for ad in self.clients:
@@ -966,6 +985,51 @@ def sc_rapid_restart(lab, quick):
     return ("FAIL" if bad else "PASS"), detail + ("; " + "; ".join(bad) if bad else "")
 
 
+def sc_cancel_python(lab, quick):
+    """Allowed Python block runs about 120 s and starts a child process. Cancel must end the turn
+    within 10 s, leave no process of the block alive, and the next prompt must work."""
+    ad = lab.start()
+    sid = lab.session(ad, ad.work)
+    base = set(descendants(ad.p.pid, process_table()))
+    ad.reset()
+    rid = ad.request("session/prompt", {"sessionId": sid, "prompt": [
+        {"type": "text", "text": "S-PY-SLEEP run the code"}]})
+    if not wait_until(lambda: any("python" in json.dumps(p).lower() for p in ad.perms), 60):
+        lab.stop(ad)
+        return "FAIL", "no python permission request arrived"
+    seen = {}
+    t_end = time.monotonic() + 8
+    while time.monotonic() < t_end:
+        tree = [p for p in descendants(ad.p.pid, process_table()) if p not in base]
+        if tree:
+            names = alive_names(tree)
+            for pid in tree:
+                seen.setdefault(pid, names.get(pid, "?"))
+        time.sleep(0.5)
+    tree_note = ", ".join(f"{pid}:{nm}" for pid, nm in sorted(seen.items())) or "none"
+    if not seen:
+        lab.stop(ad)
+        return "FAIL", "no child process of the adapter seen in 8s while the python block ran"
+    t_c = time.monotonic()
+    ad.notify("session/cancel", {"sessionId": sid})
+    try:
+        r = ad.wait(rid, 10)
+    except TimeoutError:
+        left = alive_names(sorted(seen))
+        lab.stop(ad)
+        return "FAIL", f"turn did not end within 10s of cancel; tree seen: {tree_note}; still alive: {left}"
+    lat = ad.resp_time[rid] - t_c
+    time.sleep(1)
+    still = alive_names(sorted(seen))
+    stop = (r.get("result") or {}).get("stopReason")
+    nxt = prompt(ad, sid, "S-SHORT after python cancel", 60)
+    lab.stop(ad)
+    detail = (f"stop={stop} in {lat:.2f}s; tree seen: {tree_note}; still alive after cancel: {still}; "
+              f"next={describe(nxt)}")
+    ok = stop == "cancelled" and lat <= 10 and not still and good_turn(nxt)
+    return ("PASS" if ok else "FAIL"), detail
+
+
 SCENARIOS = [
     ("soak", sc_soak, 600, 240),
     ("cancel_storm", sc_cancel_storm, 420, 180),
@@ -983,6 +1047,7 @@ SCENARIOS = [
     ("bad_input", sc_bad_input, 120, 120),
     ("two_sessions", sc_two_sessions, 150, 150),
     ("rapid_restart", sc_rapid_restart, 300, 120),
+    ("cancel_python", sc_cancel_python, 120, 120),
 ]
 
 
