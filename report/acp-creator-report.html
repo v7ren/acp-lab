@@ -67,13 +67,14 @@ pre { margin:0; padding:12px; background:var(--panel); border:1px solid var(--li
   <p>A helper agent wrote <code>gen/aider_adapter.py</code>. It runs Aider inside one long-lived process, not as a CLI, and turns Aider's own confirm step into a real ACP permission request.</p>
   <div class="scroll"><table>
     <tr><th>Test</th><th>Result</th></tr>
-    <tr><td>Fake model, 14 checks</td><td class="s full">14 of 14</td></tr>
-    <tr><td>Real DeepSeek, 12 checks, one run</td><td class="s full">12 of 12</td></tr>
+    <tr><td>Fake model, 16 checks</td><td class="s full">16 of 16</td></tr>
+    <tr><td>Real DeepSeek, 12 checks, after all fixes</td><td class="s full">12 of 12, no retries</td></tr>
+    <tr><td>Real DeepSeek, edit an existing file, no retries</td><td class="s full">5 of 5</td></tr>
     <tr><td>Stability, fake model, 16 scenarios</td><td class="s full">16 of 16 after fixes (11 before)</td></tr>
     <tr><td>Adapter broken on purpose: auto-approve</td><td>checker failed it, 4 fails</td></tr>
     <tr><td>Adapter broken on purpose: deny ignored</td><td>checker failed it, 2 fails</td></tr>
   </table></div>
-  <p class="note">On the real run, the edit check needed 1 retry. Model and effort changes were accepted, but that does not prove the model changed. The 401 check used a local stub. Stability uses a fake model. After the fixes, cancel answers at once, errors arrive in about 8 seconds, a 1 MB reply takes 3 seconds, and 200 turns stay flat. The real DeepSeek run was before the fixes and has not been repeated. Aider updates and other agents are not tested.</p>
+  <p class="note">A real rerun caught a bug the fake model hid: existing files never reached the model. That is fixed, and a file is now sent only after a permission question and only from inside the project folder. Model and effort changes were accepted, but that does not prove the model changed. The 401 check used a local stub. Stability uses a fake model. After the fixes, cancel answers at once, errors arrive in about 8 seconds, a 1 MB reply takes 3 seconds, and 200 turns stay flat. Stability has not been tested on a real model. Aider updates and other agents are not tested.</p>
 </section>
 
 <section>
