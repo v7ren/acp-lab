@@ -63,6 +63,19 @@ pre { margin:0; padding:12px; background:var(--panel); border:1px solid var(--li
 </section>
 
 <section>
+  <h2>New: generated adapter, built like Claude's</h2>
+  <p>A helper agent wrote <code>gen/aider_adapter.py</code>. It runs Aider inside one long-lived process, not as a CLI, and turns Aider's own confirm step into a real ACP permission request.</p>
+  <div class="scroll"><table>
+    <tr><th>Test</th><th>Result</th></tr>
+    <tr><td>Fake model, 14 checks</td><td class="s full">14 of 14</td></tr>
+    <tr><td>Real DeepSeek, 12 checks, one run</td><td class="s full">12 of 12</td></tr>
+    <tr><td>Adapter broken on purpose: auto-approve</td><td>checker failed it, 4 fails</td></tr>
+    <tr><td>Adapter broken on purpose: deny ignored</td><td>checker failed it, 2 fails</td></tr>
+  </table></div>
+  <p class="note">On the real run, the edit check needed 1 retry. Model and effort changes were accepted, but that does not prove the model changed. The 401 check used a local stub. Stability, Aider updates and other agents are not tested.</p>
+</section>
+
+<section>
   <h2>What a shim can really give</h2>
   <div class="scroll"><table>
     <tr><th>Feature</th><th>Plain CLI agent</th></tr>
