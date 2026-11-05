@@ -40,7 +40,7 @@ pre { margin:0; padding:12px; background:var(--panel); border:1px solid var(--li
     <li>Aider has no ACP. It reached 10 of 10 checks with a generated definition and a fake model.</li>
     <li>The hand-written Aider definition passed with your real DeepSeek model: 13 pass, 0 fail, 6 skipped.</li>
     <li>Terminal mode (PTY) works on a fake terminal agent. Real Aider in terminal mode mostly fails so far.</li>
-    <li>Nothing has been tested for stability yet.</li>
+    <li>Two agents without ACP now run through generated in-process adapters: Aider and Open Interpreter. Both pass 12 of 12 with real DeepSeek and all stability tests on a fake model.</li>
   </ul>
 </section>
 
@@ -74,7 +74,21 @@ pre { margin:0; padding:12px; background:var(--panel); border:1px solid var(--li
     <tr><td>Adapter broken on purpose: auto-approve</td><td>checker failed it, 4 fails</td></tr>
     <tr><td>Adapter broken on purpose: deny ignored</td><td>checker failed it, 2 fails</td></tr>
   </table></div>
-  <p class="note">A real rerun caught a bug the fake model hid: existing files never reached the model. That is fixed, and a file is now sent only after a permission question and only from inside the project folder. Model and effort changes were accepted, but that does not prove the model changed. The 401 check used a local stub. Stability uses a fake model. After the fixes, cancel answers at once, errors arrive in about 8 seconds, a 1 MB reply takes 3 seconds, and 200 turns stay flat. Stability has not been tested on a real model. Aider updates and other agents are not tested.</p>
+  <p class="note">A real rerun caught a bug the fake model hid: existing files never reached the model. That is fixed, and a file is now sent only after a permission question and only from inside the project folder. Model and effort changes were accepted, but that does not prove the model changed. The 401 check used a local stub. Stability uses a fake model. After the fixes, cancel answers at once, errors arrive in about 8 seconds, a 1 MB reply takes 3 seconds, and 200 turns stay flat. Stability has not been tested on a real model. Aider updates are not tested.</p>
+</section>
+
+<section>
+  <h2>New: second agent, Open Interpreter</h2>
+  <p>A Haiku agent wrote <code>gen/oi_adapter.py</code> from the same neutral brief, which names no agent. Open Interpreter is a very different agent: it writes code and runs it, and Aider edits files. The same checks graded it.</p>
+  <div class="scroll"><table>
+    <tr><th>Test</th><th>Result</th></tr>
+    <tr><td>Fake model, 16 checks</td><td class="s full">16 of 16, after 5 rounds</td></tr>
+    <tr><td>Stability, fake model, 17 scenarios</td><td class="s full">17 of 17 after two fix rounds</td></tr>
+    <tr><td>200 turns</td><td class="s full">flat at 9 MB, 6 threads</td></tr>
+    <tr><td>Real DeepSeek, 12 checks</td><td class="s full">12 of 12, no retries</td></tr>
+    <tr><td>Adapter broken on purpose: auto-run on</td><td>checker failed it, 4 fails</td></tr>
+  </table></div>
+  <p class="note">The checker alone was not enough: the adapter passed 16 of 16 and then failed the stability test badly, so stability is needed too. Allow and deny worked on real runs, but one small edit asked 9 times, because each code block asks once. That is safe but tiring. The error check passes, but the message includes a raw traceback. Prompt mentions stay inside the folder, but code the model writes can still read outside it, so this needs a sandbox for real use. Model and effort changes were accepted, not proven to reach the model. Open Interpreter is AGPL-3.0: fine in a lab, check it before shipping in a paid app. Each process holds one session.</p>
 </section>
 
 <section>
@@ -108,9 +122,9 @@ pre { margin:0; padding:12px; background:var(--panel); border:1px solid var(--li
 <section>
   <h2>Still open</h2>
   <ul>
-    <li>Real model: permission deny, shell permission, model change and effort are not proven yet.</li>
+    <li>Real model: permission deny and shell permission now pass on both adapters. Model change and effort are accepted, but not proven to reach the model.</li>
     <li>The real helper was a Haiku subagent. Running <code>claude</code> by script would need your login and usage.</li>
-    <li>Correction: gptme is not a non-ACP agent. It ships a <code>gptme-acp</code> command, as an optional extra that was not installed here. The detector missed it because <code>gptme --help</code> crashed in this install and the detector does not look for separate commands. Aider is the only real non-ACP agent tested.</li>
+    <li>Correction: gptme is not a non-ACP agent. It ships a <code>gptme-acp</code> command, as an optional extra that was not installed here. The detector missed it because <code>gptme --help</code> crashed in this install and the detector does not look for separate commands. Aider and Open Interpreter are the real non-ACP agents tested.</li>
     <li>gptme resume may be replayed history, and its failure check fails. Its saved card is out of date.</li>
     <li>Hooks and transcript reading were not built.</li>
     <li>This is a lab in Python. Nothing is in the three apps.</li>
@@ -128,6 +142,6 @@ pre { margin:0; padding:12px; background:var(--panel); border:1px solid var(--li
 
 <section>
   <h2>Clean up</h2>
-  <p>0 MB freed. I kept 815 MB of test installs (<code>aider-env</code>, <code>gptme-env</code>, <code>pty-env</code>) because all are regenerable and tests still use them. No force deletes at night. gptme's test logs, 188 KB, are still in <code>AppData\Local\gptme</code>, with a copy in <code>D:\pm-trash</code>.</p>
+  <p>0 MB freed. I kept about 1.3 GB of test installs (<code>aider-env</code>, <code>gptme-env</code>, <code>pty-env</code>, <code>oi-env</code>) and a 559 MB <code>uv</code> cache because all are regenerable and tests still use them. No force deletes at night. gptme's test logs, 188 KB, are still in <code>AppData\Local\gptme</code>, with a copy in <code>D:\pm-trash</code>.</p>
 </section>
 </main>
