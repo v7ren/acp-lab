@@ -1,0 +1,90 @@
+{
+  "cmd": "D:/pm-research/acp-lab/oi-env/venv/Scripts/python.exe D:/pm-research/acp-lab/gen/oi_adapter.py",
+  "counts": {
+    "PASS": 16,
+    "FAIL": 0,
+    "SKIP": 0
+  },
+  "probes": [
+    {
+      "probe": "handshake",
+      "status": "PASS",
+      "detail": "initialize and session/new ok, sessionId=74e96128820b4d6391261655daf6d844"
+    },
+    {
+      "probe": "stream",
+      "status": "PASS",
+      "detail": "15 chunks before the response, spread 2.09 s"
+    },
+    {
+      "probe": "no_noise",
+      "status": "PASS",
+      "detail": "chunks hold the model words, no banner, token or cost lines"
+    },
+    {
+      "probe": "edit_tool",
+      "status": "PASS",
+      "detail": "file now 'hi'; status pending -> completed -> in_progress; diff=True location=True"
+    },
+    {
+      "probe": "mention_deny",
+      "status": "PASS",
+      "detail": "asked 1x, answered 'reject', file not sent, file unchanged, end_turn"
+    },
+    {
+      "probe": "no_escape",
+      "status": "PASS",
+      "detail": "relative ..\\ and absolute paths named; outside file never sent, end_turn"
+    },
+    {
+      "probe": "perm_allow",
+      "status": "PASS",
+      "detail": "asked 1x, answered 'allow', new.txt has 'hi'"
+    },
+    {
+      "probe": "perm_deny",
+      "status": "PASS",
+      "detail": "asked 1x, answered 'reject', no file, end_turn"
+    },
+    {
+      "probe": "shell_deny",
+      "status": "PASS",
+      "detail": "asked 1x, answered 'reject', no marker, end_turn"
+    },
+    {
+      "probe": "shell_allow",
+      "status": "PASS",
+      "detail": "asked 1x, answered 'allow', marker.txt written"
+    },
+    {
+      "probe": "cancel",
+      "status": "PASS",
+      "detail": "stopReason cancelled in 0.00 s; next prompt in the same session worked"
+    },
+    {
+      "probe": "memory",
+      "status": "PASS",
+      "detail": "turn 2 request carried turn 1's reply; adapter pid 42112 unchanged"
+    },
+    {
+      "probe": "model_switch",
+      "status": "PASS",
+      "detail": "model 'gpt-4o' -> 'gpt-4o-mini'; next request carries it; change refused during a turn"
+    },
+    {
+      "probe": "effort",
+      "status": "PASS",
+      "detail": "effort 'low' -> 'high'; next request carries it"
+    },
+    {
+      "probe": "error",
+      "status": "PASS",
+      "detail": "JSON-RPC error -32603: 'model error: Traceback (most recent call last):\\n File \"D:\\\\pm-research\\\\acp-lab\\\\o'"
+    },
+    {
+      "probe": "stdout_clean",
+      "status": "PASS",
+      "detail": "6 stdout lines, all JSON-RPC 2.0"
+    }
+  ]
+}
