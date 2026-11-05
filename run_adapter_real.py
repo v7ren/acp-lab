@@ -33,9 +33,18 @@ VENV_PY = os.path.join(HERE, "aider-env", "venv", "Scripts", "python.exe")
 ADAPTER = os.path.join(HERE, "gen", "aider_adapter.py")
 REAL_RESULTS = os.path.join(HERE, "adapter-real-results.txt")
 MOCK_RESULTS = os.path.join(HERE, "adapter-mock-results.txt")
+# --replies oi: Open Interpreter adapter, its own venv and its own results files
+OI_VENV_PY = os.path.join(HERE, "oi-env", "venv", "Scripts", "python.exe")
+OI_ADAPTER = os.path.join(HERE, "gen", "oi_adapter.py")
+OI_REAL_RESULTS = os.path.join(HERE, "adapter-real-results-oi.txt")
+OI_MOCK_RESULTS = os.path.join(HERE, "adapter-mock-results-oi.txt")
 DEFAULT_MODEL = "openrouter/deepseek/deepseek-v4.1-flash-1017"
 SWITCH_MODEL = "openrouter/deepseek/deepseek-chat"
+OI_MODEL = "deepseek/deepseek-v4.1-flash-1017"  # OpenRouter ids; the adapter sends "openai/" + id
+OI_SWITCH = "deepseek/deepseek-chat"
+OI_MOCK_MODEL, OI_MOCK_MODEL_2 = "mock", "mock-b"
 MOCK_MODEL, MOCK_MODEL_2 = "openai/mock", "openai/mock-b"
+REPLIES = ["aider"]  # set by --replies; "oi" switches adapter, env, models and result files
 WORDS = ["lantern", "walnut", "comet", "saddle", "orchid", "pebble", "thimble", "glacier"]
 TURN_WAIT = 90  # seconds per turn; no reply in time = hang = FAIL
 MAX_ATTEMPTS = 3  # the first try plus 2 retries
@@ -74,7 +83,7 @@ def tag(text, probe_tag):
 def base_env():
     env = dict(os.environ)
     for k in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "OPENAI_API_BASE", "OPENROUTER_API_BASE",
-              "AIDER_MODEL", "AIDER_MODEL_2", "TERM"):
+              "AIDER_MODEL", "AIDER_MODEL_2", "ADAPTER_MODEL", "ADAPTER_MODELS", "TERM"):
         env.pop(k, None)  # TERM: Git Bash TERM makes aider print a prompt_toolkit warning
     return env
 
@@ -142,7 +151,18 @@ def write_text(path, text):
         f.write(text)
 
 
+def oi_model_env(mock):
+    """Open Interpreter reads its model list and start model from env (gen/oi_adapter.py)."""
+    start, switch = (OI_MOCK_MODEL, OI_MOCK_MODEL_2) if mock else (OI_MODEL, OI_SWITCH)
+    return {"ADAPTER_MODEL": start, "ADAPTER_MODELS": f"{start},{switch}"}
+
+
 def main_env():
+    if REPLIES[0] == "oi":
+        if MOCK:
+            return {"OPENAI_API_BASE": MOCK_SRV.base, "OPENAI_API_KEY": "lab-dummy-key", **oi_model_env(True)}
+        return {"OPENAI_API_BASE": "https://openrouter.ai/api/v1", "OPENAI_API_KEY": SECRET[0],
+                **oi_model_env(False)}
     if MOCK:
         return {"OPENAI_API_BASE": MOCK_SRV.base, "OPENAI_API_KEY": "lab-dummy-key",
                 "AIDER_MODEL": MOCK_MODEL, "AIDER_MODEL_2": MOCK_MODEL_2}
@@ -292,7 +312,10 @@ def att_model_switch():
     d, a = run_adapter(main_env())
     try:
         sid, opts = start_session(a, d)
-        target = MOCK_MODEL_2 if MOCK else SWITCH_MODEL
+        if REPLIES[0] == "oi":
+            target = OI_MOCK_MODEL_2 if MOCK else OI_SWITCH
+        else:
+            target = MOCK_MODEL_2 if MOCK else SWITCH_MODEL
         opt = next((o for o in opts["model"].get("options", []) if o.get("name") == target), None)
         if opt is None:
             return "SKIP", f"the option list does not offer {target}"
@@ -328,8 +351,12 @@ def att_effort():
 
 
 def att_error():
-    d, a = run_adapter({"OPENAI_API_KEY": "bad-key-for-test", "OPENAI_API_BASE": MOCK_SRV.base,
-                        "AIDER_MODEL": MOCK_MODEL})
+    if REPLIES[0] == "oi":
+        err_env = {"OPENAI_API_KEY": "bad-key-for-test", "OPENAI_API_BASE": MOCK_SRV.base, **oi_model_env(True)}
+    else:
+        err_env = {"OPENAI_API_KEY": "bad-key-for-test", "OPENAI_API_BASE": MOCK_SRV.base,
+                   "AIDER_MODEL": MOCK_MODEL}
+    d, a = run_adapter(err_env)
     try:
         sid, _ = start_session(a, d)
         _, resp = turn(a, sid, "Say hi. PROBE-FAIL")
@@ -425,7 +452,12 @@ def main():
     ap.add_argument("--repeat", type=int, default=1, metavar="N", help="run the --only probe N times")
     ap.add_argument("--adapter", metavar="PATH", help="adapter script (default gen/aider_adapter.py)")
     ap.add_argument("--python", metavar="PATH", help="python that runs the adapter (default aider-env venv)")
+    ap.add_argument("--replies", choices=["aider", "oi"], default="aider",
+                    help="oi: gen/oi_adapter.py with its own venv, models and result files")
     args = ap.parse_args()
+    REPLIES[0] = args.replies
+    if args.replies == "oi":
+        ADAPTER, VENV_PY = OI_ADAPTER, OI_VENV_PY
     if args.adapter:
         ADAPTER = os.path.abspath(args.adapter)
     if args.python:
@@ -439,14 +471,18 @@ def main():
         ap.error("--repeat needs --only NAME")
     ARGS = args
     MOCK = args.mock
-    results_path = MOCK_RESULTS if MOCK else REAL_RESULTS
-    MOCK_SRV = Mock()  # localhost only; the main run's model in mock mode, and the 401 stub
+    oi = args.replies == "oi"
+    results_path = (OI_MOCK_RESULTS if oi else MOCK_RESULTS) if MOCK else (OI_REAL_RESULTS if oi else REAL_RESULTS)
+    MOCK_SRV = Mock(replies=args.replies)  # localhost only; scripted replies from the chosen pack
     try:
         if MOCK:
-            emit(f"mode: mock ({MOCK_SRV.base})")
+            emit(f"mode: mock, replies {args.replies} ({MOCK_SRV.base})")
         else:
             check_key()
-            emit(f"mode: real, model {DEFAULT_MODEL}, switch to {SWITCH_MODEL}")
+            if oi:
+                emit(f"mode: real, adapter gen/oi_adapter.py, model {OI_MODEL}, switch to {OI_SWITCH}")
+            else:
+                emit(f"mode: real, model {DEFAULT_MODEL}, switch to {SWITCH_MODEL}")
 
         for name, runner in plan():
             if ARGS.only and name != ARGS.only:

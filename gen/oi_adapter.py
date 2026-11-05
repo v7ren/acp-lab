@@ -33,7 +33,8 @@ try:
 except Exception:
     pass
 
-MODELS = ["gpt-4o", "gpt-4o-mini"]
+MODELS = [m.strip() for m in os.environ.get("ADAPTER_MODELS", "gpt-4o,gpt-4o-mini").split(",") if m.strip()]
+START_MODEL = os.environ.get("ADAPTER_MODEL", "").strip() or MODELS[0]
 EFFORTS = ["low", "high"]
 SNAP_MAX_FILES = 3000
 SNAP_TEXT_MAX = 256 * 1024
@@ -101,7 +102,7 @@ class Session:
     def __init__(self, sid, cwd):
         self.id = sid
         self.cwd = cwd
-        self.model = MODELS[0]
+        self.model = START_MODEL
         self.effort = EFFORTS[0]
         self.turn = None
         self.worker = None

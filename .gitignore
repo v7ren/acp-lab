@@ -7,3 +7,4 @@ aider-results.txt
 uv-python/
 uv-cache/
 adapter-*-results.txt
+adapter-*-results-*.txt
