@@ -25,6 +25,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from check_adapter_client import Adapter, NO_WINDOW, descendants, kill_pid, process_table  # noqa: E402
+from check_adapter_mock import PACKS  # noqa: E402
 
 PY = os.path.abspath(os.path.join(HERE, "aider-env", "venv", "Scripts", "python.exe"))
 ADAPTER = os.path.abspath(os.path.join(HERE, "gen", "aider_adapter.py"))
@@ -45,7 +46,8 @@ def last_user(msgs):
     return ""
 
 
-def respond(text):
+def respond(text, pack=None):
+    pack = pack or PACKS["aider"]
     """Scripted reply for one request. Markers are S-* tokens in the last user message."""
     d = {"pieces": ["ok"], "pause": 0.0, "status": 200}
     m = re.search(r"S-CREATE:(\S+)", text)
@@ -72,14 +74,15 @@ def respond(text):
     elif "S-SURR" in text:
         d["pieces"] = ["a\ud800b"]
     elif "S-SHELL-SLEEP" in text:
-        d["pieces"] = ["Run it:\n\n```bash\nping -n 121 127.0.0.1 > nul\n```\n"]
+        d["pieces"] = [pack["shell"]("ping -n 121 127.0.0.1 > nul")]
     elif m:
-        d["pieces"] = [f"{m.group(1)}\n<<<<<<< SEARCH\n=======\nhi\n>>>>>>> REPLACE\n"]
+        d["pieces"] = [pack["create"](m.group(1))]
     return d
 
 
 class Mock:
-    def __init__(self):
+    def __init__(self, replies="aider"):
+        self.pack = PACKS[replies]
         self.requests = []
         self._lock = threading.Lock()
         mock = self
@@ -97,7 +100,7 @@ class Mock:
                 with mock._lock:
                     mock.requests.append(body)
                 try:
-                    mock._serve(self, body, respond(last_user(body.get("messages", []))))
+                    mock._serve(self, body, respond(last_user(body.get("messages", [])), mock.pack))
                 except OSError:
                     pass  # the adapter went away (cancel, kill or stop)
 
@@ -1023,15 +1026,26 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="run one scenario by name")
     ap.add_argument("--quick", action="store_true", help="smaller counts and shorter holds")
+    ap.add_argument("--replies", default="aider", choices=sorted(PACKS),
+                    help="reply pack: how the scripted model writes edits, creates and shell commands")
+    ap.add_argument("--adapter", help="adapter script to run (default gen/aider_adapter.py)")
+    ap.add_argument("--python", help="python that runs the adapter (default aider-env venv)")
     args = ap.parse_args()
+    global ADAPTER, PY, RESULTS
+    if args.adapter:
+        ADAPTER = os.path.abspath(args.adapter)
+    if args.python:
+        PY = os.path.abspath(args.python)
+    if args.replies != "aider":  # keep stress-results.txt (Aider's record) untouched
+        RESULTS = os.path.join(HERE, f"stress-results.{args.replies}.txt")
     sys.stdout.reconfigure(errors="backslashreplace")  # console may not be UTF-8 (cp950)
     names = [s[0] for s in SCENARIOS]
     if args.only and args.only not in names:
         print(f"unknown scenario {args.only!r}; choose from: {', '.join(names)}")
         return 2
-    mock = Mock()
+    mock = Mock(args.replies)
     lines, fails = [], 0
-    print(f"mock at {mock.base}; fake key only; adapter {ADAPTER}; quick={args.quick}")
+    print(f"mock at {mock.base}; fake key only; replies {args.replies}; adapter {ADAPTER}; quick={args.quick}")
     t_all = time.monotonic()
     try:
         for name, fn, limit, qlimit in SCENARIOS:

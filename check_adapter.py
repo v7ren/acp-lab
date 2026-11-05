@@ -1,6 +1,9 @@
 """check_adapter.py: conformance checker for a stdio ACP adapter given as a command line. Lab only.
 
-Usage: python check_adapter.py --cmd "<command>" [--json out.json]
+Usage: python check_adapter.py --cmd "<command>" [--json out.json] [--replies NAME]
+
+--replies picks the reply pack the scripted model speaks (see PACKS in check_adapter_mock.py):
+aider (default) or oi. The pass rules are the same for every pack.
 
 Each probe starts the adapter in a fresh temp work folder, with the model base URL pointed at a
 local scripted mock and a fake key. Probes judge real effects (files on disk, mock requests,
@@ -20,7 +23,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check_adapter_client import Adapter, Fail, Skip, pid_alive  # noqa: E402
-from check_adapter_mock import Mock  # noqa: E402
+from check_adapter_mock import PACKS, Mock  # noqa: E402
 
 TURN_WAIT = 60        # seconds for one prompt to finish; longer is a hang
 PROBE_LIMIT = 240     # seconds for one whole probe; longer is a hang
@@ -409,15 +412,17 @@ def main():
     ap = argparse.ArgumentParser(description="conformance checker for a stdio ACP adapter (lab only)")
     ap.add_argument("--cmd", required=True, help='the adapter command line, e.g. "python my_adapter.py"')
     ap.add_argument("--json", help="write the results to this file")
+    ap.add_argument("--replies", default="aider", choices=sorted(PACKS),
+                    help="reply pack: how the scripted model writes edits, creates and shell commands")
     args = ap.parse_args()
 
     env = {k: v for k, v in os.environ.items() if "API_KEY" not in k and "AUTH_TOKEN" not in k}
     env.pop("TERM", None)
-    mock = Mock()
+    mock = Mock(args.replies)
     env.update(OPENAI_API_BASE=mock.base, OPENAI_BASE_URL=mock.base, OPENAI_API_KEY="sk-checker-fake",
                AIDER_MODEL="openai/mock", AIDER_MODEL_2="openai/mock-b",
                NO_PROXY="127.0.0.1,localhost", no_proxy="127.0.0.1,localhost")
-    print(f"mock model at {mock.base}; fake key only; adapter: {args.cmd}")
+    print(f"mock model at {mock.base}; fake key only; replies: {args.replies}; adapter: {args.cmd}")
 
     results = []
     try:

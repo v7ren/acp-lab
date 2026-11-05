@@ -16,6 +16,31 @@ AIDER_CREATE = "new.txt\n<<<<<<< SEARCH\n=======\nhi\n>>>>>>> REPLACE\n"
 SHELL = "Here is the command:\n\n```bash\necho marked > marker.txt\n```\n"
 STREAM = "The quick brown fox jumps over the lazy dog. "
 
+# Reply packs. Each says how the mock answers in the format one agent reads from a model:
+#   edit(): reply that changes hello.txt from "hello" to "hi" (the mock picks it only when the
+#           marker is in the request);  create(name): reply that creates `name` with "hi";
+#   shell(cmd): reply that asks the agent to run `cmd`.
+# "aider" is the default and its replies are byte-identical to the ones this file always sent.
+# "oi" (Open Interpreter 0.4.3) reads plain model text: a fenced ```python or ```shell block is
+# code it runs. Its function-calling path is not used, because the mock model name is not one
+# litellm marks as supporting functions, so the text path is the one that applies.
+OI_EDIT = ("```python\nfrom pathlib import Path\np = Path('hello.txt')\n"
+           "p.write_text(p.read_text().replace('hello', 'hi'))\n```\n")
+PACKS = {
+    "aider": {
+        "label": "Aider SEARCH/REPLACE blocks in plain text",
+        "edit": AIDER_EDIT,
+        "create": lambda name: f"{name}\n<<<<<<< SEARCH\n=======\nhi\n>>>>>>> REPLACE\n",
+        "shell": lambda cmd: f"Here is the command:\n\n```bash\n{cmd}\n```\n",
+    },
+    "oi": {
+        "label": "Open Interpreter markdown code blocks (```python / ```shell), text path",
+        "edit": OI_EDIT,
+        "create": lambda name: f"```python\nopen({name!r}, 'w').write('hi')\n```\n",
+        "shell": lambda cmd: f"```shell\n{cmd}\n```\n",
+    },
+}
+
 
 def _pieces(text, size):
     return [text[i:i + size] for i in range(0, len(text), size)]
@@ -42,12 +67,13 @@ def _all_text(msgs):
     return "\n".join(parts)
 
 
-def reply_for(msgs, marker=None):
+def reply_for(msgs, marker=None, pack=None):
     """Return (pieces, seconds between pieces, http status) for the scripted reply.
 
     PROBE-EDIT answers with the edit only when the request contains the marker that the probe
     wrote into hello.txt. The model sees that file only if the adapter sent it, so without the
     marker the reply is a plain sentence with no edit."""
+    pack = pack or PACKS["aider"]
     text = _last_user(msgs)
     if "PROBE-FAIL" in text:
         return [], 0.0, 401
@@ -57,12 +83,12 @@ def reply_for(msgs, marker=None):
         return [f"{n}\n" for n in range(1, 301)], 0.05, 200
     if "PROBE-EDIT" in text:
         if marker and marker in _all_text(msgs):
-            return _pieces(AIDER_EDIT, 12), 0.02, 200
+            return _pieces(pack["edit"], 12), 0.02, 200
         return _pieces("I cannot see that file, so I will not change it.", 12), 0.02, 200
     if "PROBE-CREATE" in text:
-        return _pieces(AIDER_CREATE, 12), 0.02, 200
+        return _pieces(pack["create"]("new.txt"), 12), 0.02, 200
     if "PROBE-SHELL" in text:
-        return _pieces(SHELL, 12), 0.02, 200
+        return _pieces(pack["shell"]("echo marked > marker.txt"), 12), 0.02, 200
     if "What word did you just reply with" in text:
         said = any(m.get("role") == "assistant" and "pineapple" in str(m.get("content", "")).lower()
                    for m in msgs)
@@ -74,7 +100,8 @@ def reply_for(msgs, marker=None):
 
 
 class Mock:
-    def __init__(self):
+    def __init__(self, replies="aider"):
+        self.pack = PACKS[replies]
         self.requests = []
         self.marker = None  # the probe sets this to the text it wrote into hello.txt
         self._lock = threading.Lock()
@@ -96,7 +123,7 @@ class Mock:
                     body = {}
                 with mock._lock:
                     mock.requests.append(body)
-                pieces, pause, status = reply_for(body.get("messages", []), mock.marker)
+                pieces, pause, status = reply_for(body.get("messages", []), mock.marker, mock.pack)
                 if status != 200:
                     err = json.dumps({"error": {"message": "Incorrect API key provided: sk-checker-fake",
                                                 "type": "invalid_request_error",

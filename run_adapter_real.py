@@ -418,12 +418,18 @@ ARGS = argparse.Namespace(only=None, repeat=1)
 
 
 def main():
-    global MOCK, MOCK_SRV, ARGS
+    global MOCK, MOCK_SRV, ARGS, VENV_PY, ADAPTER
     ap = argparse.ArgumentParser()
     ap.add_argument("--mock", action="store_true")
     ap.add_argument("--only", metavar="NAME", help="run only this probe, e.g. edit")
     ap.add_argument("--repeat", type=int, default=1, metavar="N", help="run the --only probe N times")
+    ap.add_argument("--adapter", metavar="PATH", help="adapter script (default gen/aider_adapter.py)")
+    ap.add_argument("--python", metavar="PATH", help="python that runs the adapter (default aider-env venv)")
     args = ap.parse_args()
+    if args.adapter:
+        ADAPTER = os.path.abspath(args.adapter)
+    if args.python:
+        VENV_PY = os.path.abspath(args.python)
     names = [n for n, _ in plan()]
     if args.only and args.only not in names:
         ap.error(f"--only: unknown probe {args.only!r}; choose from {', '.join(names)}")
