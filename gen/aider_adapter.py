@@ -3,16 +3,24 @@
 
 One long-lived process. Speaks JSON-RPC 2.0 on stdin/stdout, one object per line, and runs
 Aider in-process (Coder.send_message), not as the aider CLI. Anything Aider prints goes to stderr.
-Stdlib plus Aider only.
+Stdlib plus Aider only (and psutil and tiktoken, which Aider already installs).
 
 Run with: aider-env\\venv\\Scripts\\python.exe gen\\aider_adapter.py
 Environment: AIDER_MODEL (e.g. openai/gpt-4o), optional AIDER_MODEL_2 (second choice),
 OPENAI_API_BASE / OPENAI_API_KEY as litellm reads them.
+
+Turns: each prompt runs on its own worker thread and owns a Turn. A cancel (or the worker
+finishing) answers the prompt exactly once. A cancelled turn is stale: its updates are dropped,
+its edits and shell commands are refused, and its model requests stop. The next prompt continues
+on a fresh coder seeded with the chat history when the stale worker still holds the old one.
 """
 import json
 import os
+import re
+import subprocess
 import sys
 import threading
+import time
 import traceback
 import uuid
 
@@ -20,7 +28,10 @@ import uuid
 _OUT = sys.stdout.buffer
 sys.stdout = sys.stderr
 
+import psutil  # noqa: E402  (Aider already depends on it)
+import tiktoken.core as _tiktoken_core  # noqa: E402
 from aider import models  # noqa: E402
+from aider.coders import base_coder  # noqa: E402
 from aider.coders.editblock_coder import EditBlockCoder  # noqa: E402
 from aider.io import InputOutput  # noqa: E402
 
@@ -29,30 +40,169 @@ EFFORTS = ["low", "medium", "high"]
 DEFAULT_EFFORT = "medium"
 DEFAULT_MODEL = "openai/gpt-4o-mini"
 NO_REPLY = object()
+MAX_LIVE_TURNS = 3           # turns (cancelled ones included) whose worker may still run
+RETRY_GIVE_UP_SECONDS = 4    # Aider's backoff waits 0.25, 0.5, 1, 2, 4 s, then gives up: about 8 s in all
+TOKEN_CHUNK = 4096
+NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+
+# Aider module globals changed at runtime. No Aider file is edited.
+# RETRY_TIMEOUT: base_coder compares its backoff with this name, so a 60 s give-up becomes ~8 s.
+base_coder.RETRY_TIMEOUT = RETRY_GIVE_UP_SECONDS
+# run_cmd: base_coder.handle_shell_commands calls this name; run_cmd() below replaces it.
+
+_orig_encode = _tiktoken_core.Encoding.encode
+
+
+def _encode_in_chunks(self, text, *args, **kwargs):
+    """tiktoken is quadratic on one long run of characters (a 200 KB line took 12 s to count).
+    Counting in slices keeps the cost linear. Aider's token counts are estimates anyway."""
+    if len(text) <= 2 * TOKEN_CHUNK:
+        return _orig_encode(self, text, *args, **kwargs)
+    tokens = []
+    for start in range(0, len(text), TOKEN_CHUNK):
+        tokens.extend(_orig_encode(self, text[start:start + TOKEN_CHUNK], *args, **kwargs))
+    return tokens
+
+
+_tiktoken_core.Encoding.encode = _encode_in_chunks
 
 _out_lock = threading.Lock()
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+_tls = threading.local()
+
+
+def clean_text(text):
+    """Replace lone surrogates, which cannot be encoded as UTF-8."""
+    return _LONE_SURROGATE.sub("�", text)
+
+
+def clean(obj):
+    """Copy of obj with every string cleaned, so the whole structure can be sent and sent to a model."""
+    if isinstance(obj, str):
+        return clean_text(obj)
+    if isinstance(obj, dict):
+        return {(clean_text(k) if isinstance(k, str) else k): clean(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [clean(v) for v in obj]
+    if isinstance(obj, tuple):
+        return tuple(clean(v) for v in obj)
+    return obj
 
 
 def send(obj):
-    data = (json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8")
+    data = (json.dumps(clean(obj), ensure_ascii=False) + "\n").encode("utf-8", "replace")
     with _out_lock:
         _OUT.write(data)
         _OUT.flush()
 
 
-class RpcError(Exception):
-    def __init__(self, code, message):
-        super().__init__(message)
-        self.code = code
-        self.message = message
+def current_turn():
+    return getattr(_tls, "turn", None)
 
 
-def _read_file(path):
+def _kill_quietly(proc):
     try:
-        with open(path, encoding="utf-8", errors="replace", newline="") as f:
-            return f.read()
-    except OSError:
-        return ""
+        proc.kill()
+    except psutil.Error:
+        pass
+
+
+def kill_tree(pid):
+    """Kill a process and every descendant it has, found by PID. Never by image name."""
+    try:
+        root = psutil.Process(pid)
+    except psutil.Error:
+        return
+    victims = {}
+    for _ in range(10):
+        try:
+            fresh = [p for p in root.children(recursive=True) if p.pid not in victims]
+        except psutil.Error:
+            break
+        if not fresh:
+            break
+        for p in fresh:
+            victims[p.pid] = p
+            _kill_quietly(p)
+    _kill_quietly(root)
+    psutil.wait_procs(list(victims.values()) + [root], timeout=5)
+
+
+def run_cmd(command, verbose=False, error_print=None, cwd=None):
+    """Replaces Aider's run_cmd so a cancelled turn can stop its command and the whole tree."""
+    turn = current_turn()
+    if turn is None or turn.cancelled():
+        return 1, "not run: the turn was cancelled"
+    try:
+        proc = subprocess.Popen(command, shell=True, cwd=cwd, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                creationflags=NO_WINDOW)
+    except OSError as err:
+        return 1, str(err)
+    if not turn.track(proc):
+        kill_tree(proc.pid)
+        return 1, "not run: the turn was cancelled"
+    chunks = []
+
+    def pump():
+        for piece in iter(lambda: proc.stdout.read(4096), b""):
+            chunks.append(piece)
+
+    reader = threading.Thread(target=pump, daemon=True)
+    reader.start()
+    try:
+        while proc.poll() is None and not turn.cancelled():
+            time.sleep(0.05)
+        if proc.poll() is None:
+            kill_tree(proc.pid)
+            proc.wait(timeout=5)
+    finally:
+        turn.untrack(proc)
+    reader.join(5)
+    output = b"".join(chunks).decode("utf-8", "replace")
+    if turn.cancelled():
+        return 1, output + "\n[cancelled]"
+    return proc.returncode, output
+
+
+base_coder.run_cmd = run_cmd
+
+
+class Turn:
+    """One prompt. The client is answered once: by the worker, or by cancel, whichever is first."""
+
+    def __init__(self, rid, coder):
+        self.rid = rid
+        self.coder = coder
+        self.answered = False                # guarded by Session.lock
+        self.finished = threading.Event()    # the worker thread has returned
+        self.last_error = None
+        self._cancel = threading.Event()
+        self._lock = threading.Lock()
+        self._procs = []
+
+    def cancelled(self):
+        return self._cancel.is_set()
+
+    def cancel(self):
+        with self._lock:
+            self._cancel.set()
+            procs, self._procs = self._procs, []
+        for proc in procs:
+            threading.Thread(target=kill_tree, args=(proc.pid,), daemon=True).start()
+
+    def track(self, proc):
+        """Register a child process. False if the turn was already cancelled (caller must kill it)."""
+        with self._lock:
+            if self.cancelled():
+                return False
+            self._procs.append(proc)
+            return True
+
+    def untrack(self, proc):
+        with self._lock:
+            if proc in self._procs:
+                self._procs.remove(proc)
 
 
 def _model_choices():
@@ -71,6 +221,21 @@ def _model_choices():
     return choices
 
 
+class RpcError(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def _read_file(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace", newline="") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
 class AcpIO(InputOutput):
     """Aider's InputOutput with no console output. Permission asks go to the ACP client."""
 
@@ -80,7 +245,7 @@ class AcpIO(InputOutput):
 
     def confirm_ask(self, question, default="y", subject=None, explicit_yes_required=False,
                     group=None, allow_never=False):
-        return self.session.ask_permission(question, subject)
+        return self.session.ask_permission(question, subject, current_turn())
 
     def offer_url(self, url, prompt="Open URL for more info?", allow_never=True):
         return False  # never open a browser
@@ -113,7 +278,8 @@ class AcpIO(InputOutput):
 class AcpCoder(EditBlockCoder):
     """Aider's SEARCH/REPLACE coder, with ACP hooks for streaming edits and send errors."""
 
-    acp = None  # set to the Session after construction
+    acp = None        # the Session
+    acp_turn = None   # the Turn this coder is serving
 
     def keyboard_interrupt(self):
         pass  # never exit the adapter; cancel is handled by the ACP session
@@ -123,19 +289,31 @@ class AcpCoder(EditBlockCoder):
         # ACP asks per file at edit time instead (allowed_to_edit), so reply mentions are ignored.
         return None
 
+    def _stale(self):
+        return self.acp_turn is not None and self.acp_turn.cancelled()
+
     def send(self, messages, model=None, functions=None):
-        self.acp.last_send_error = None
+        turn = self.acp_turn
+        if turn is not None:
+            if turn.cancelled():
+                raise KeyboardInterrupt()  # a stale turn makes no more model requests
+            turn.last_error = None
         try:
-            yield from super().send(messages, model=model, functions=functions)
+            yield from super().send(clean(messages), model=model, functions=functions)
         except KeyboardInterrupt:
             raise
         except Exception as err:
-            self.acp.last_send_error = err
+            if turn is not None:
+                turn.last_error = err
             raise
 
     def apply_edits(self, edits, dry_run=False):
+        if self._stale():
+            return None  # a cancelled turn must not touch files
+        edits = clean(edits)
         if dry_run or not edits or self.acp is None:
             return super().apply_edits(edits, dry_run=dry_run)
+        turn = self.acp_turn
         rows = []
         for path, _original, _updated in edits:
             full = self.abs_root_path(path)
@@ -143,11 +321,11 @@ class AcpCoder(EditBlockCoder):
             before = _read_file(full) if existed else ""
             tid = "edit-" + uuid.uuid4().hex[:12]
             self.acp.emit({"sessionUpdate": "tool_call", "toolCallId": tid, "title": f"Edit {path}",
-                           "kind": "edit", "status": "pending", "locations": [{"path": full}]})
+                           "kind": "edit", "status": "pending", "locations": [{"path": full}]}, turn)
             rows.append((tid, full, existed, before))
         for tid, full, _e, _b in rows:
             self.acp.emit({"sessionUpdate": "tool_call_update", "toolCallId": tid,
-                           "status": "in_progress", "locations": [{"path": full}]})
+                           "status": "in_progress", "locations": [{"path": full}]}, turn)
         try:
             return super().apply_edits(edits, dry_run=dry_run)
         finally:
@@ -159,12 +337,13 @@ class AcpCoder(EditBlockCoder):
                                    "status": "completed", "locations": [{"path": full}],
                                    "content": [{"type": "diff", "path": full,
                                                 "oldText": before if existed else None,
-                                                "newText": after}]})
+                                                "newText": after}]}, turn)
                 else:
                     self.acp.emit({"sessionUpdate": "tool_call_update", "toolCallId": tid,
                                    "status": "failed", "locations": [{"path": full}],
                                    "content": [{"type": "content", "content": {"type": "text",
-                                                "text": "No change: the SEARCH block did not match."}}]})
+                                                "text": "No change: the SEARCH block did not match."}}]},
+                                  turn)
 
 
 class Session:
@@ -172,18 +351,24 @@ class Session:
         self.server = server
         self.sid = sid
         self.cwd = cwd
-        self.busy = False
-        self.cancel = threading.Event()
-        self.last_send_error = None
+        self.lock = threading.RLock()
+        self.turn = None      # the prompt the client is waiting on, if any
+        self.live = []        # turns whose worker thread may still run
         self.models = _model_choices()
         self.model_value = next(iter(self.models))
         self.effort = DEFAULT_EFFORT
         self.io = AcpIO(self)
-        self.coder = AcpCoder(main_model=self.build_model(), io=self.io, use_git=False,
-                              fnames=[], stream=True, auto_lint=False, auto_test=False,
-                              suggest_shell_commands=True, map_tokens=0, detect_urls=False)
-        self.coder.root = cwd
-        self.coder.acp = self
+        self.coder = self.new_coder(self.build_model())
+
+    def new_coder(self, main_model, history=None):
+        coder = AcpCoder(main_model=main_model, io=self.io, use_git=False, fnames=[], stream=True,
+                         auto_lint=False, auto_test=False, suggest_shell_commands=True, map_tokens=0,
+                         detect_urls=False)
+        coder.root = self.cwd
+        coder.acp = self
+        if history is not None:
+            coder.done_messages = list(history)
+        return coder
 
     def build_model(self):
         m = models.Model(self.models[self.model_value])
@@ -203,16 +388,45 @@ class Session:
              "options": [{"value": e, "name": e} for e in EFFORTS]},
         ]
 
-    def emit(self, update):
-        send({"jsonrpc": "2.0", "method": "session/update",
-              "params": {"sessionId": self.sid, "update": update}})
+    def start_turn(self, rid):
+        """Caller holds self.lock and has checked that no turn is waiting for the client."""
+        self.live = [t for t in self.live if not t.finished.is_set()]
+        if len(self.live) >= MAX_LIVE_TURNS:
+            raise RpcError(-32000, "earlier cancelled turns are still stopping; retry in a few seconds")
+        coder = self.coder
+        if coder.acp_turn is not None and not coder.acp_turn.finished.is_set():
+            # A cancelled turn's worker still holds this coder. Continue on a fresh coder with the history.
+            coder = self.new_coder(coder.main_model, history=coder.done_messages)
+            self.coder = coder
+        turn = Turn(rid, coder)
+        coder.acp_turn = turn
+        self.turn = turn
+        self.live.append(turn)
+        return turn
 
-    def emit_text(self, text):
-        self.emit({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}})
+    def cancel_current(self):
+        with self.lock:
+            turn = self.turn
+            if turn is None:
+                return
+            self.turn = None
+            turn.answered = True
+            turn.cancel()
+            self.server.reply(turn.rid, {"stopReason": "cancelled"})
 
-    def ask_permission(self, question, subject):
-        """Block the turn thread until the client answers. Deny when cancelled."""
-        if self.cancel.is_set():
+    def emit(self, update, turn=None):
+        with self.lock:  # one lock for updates and replies, so no update follows its turn's reply
+            if turn is not None and turn.cancelled():
+                return
+            send({"jsonrpc": "2.0", "method": "session/update",
+                  "params": {"sessionId": self.sid, "update": update}})
+
+    def emit_text(self, text, turn):
+        self.emit({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}}, turn)
+
+    def ask_permission(self, question, subject, turn):
+        """Block the turn's worker until the client answers. Deny when the turn is cancelled."""
+        if turn is None or turn.cancelled():
             return False
         shell = "shell" in question.lower()
         title = question if not subject else f"{question}\n{subject}"
@@ -225,7 +439,7 @@ class Session:
                         {"optionId": "reject", "name": "Deny", "kind": "reject_once"}]})
         try:
             while not ev.wait(0.1):
-                if self.cancel.is_set():
+                if turn.cancelled():
                     return False
         finally:
             self.server.forget(box)
@@ -296,22 +510,23 @@ class Server:
             return {"sessionId": sid, "configOptions": sess.config_options()}
         if method == "session/prompt":
             sess = self.session_for(params)
-            if sess.busy:
-                raise RpcError(-32000, "a turn is already running in this session")
             text = "\n".join(b.get("text", "") for b in (params.get("prompt") or [])
                              if isinstance(b, dict) and b.get("type") == "text")
-            sess.busy = True
-            sess.cancel.clear()
-            threading.Thread(target=self.run_prompt, args=(sess, rid, text), daemon=True).start()
+            text = clean_text(text)
+            with sess.lock:
+                if sess.turn is not None:
+                    raise RpcError(-32000, "a turn is already running in this session")
+                turn = sess.start_turn(rid)
+            threading.Thread(target=self.run_prompt, args=(sess, turn, text), daemon=True).start()
             return NO_REPLY
         if method == "session/cancel":
             sess = self.sessions.get((params or {}).get("sessionId"))
             if sess is not None:
-                sess.cancel.set()
+                sess.cancel_current()
             return {}
         if method == "session/set_config_option":
             sess = self.session_for(params)
-            if sess.busy:
+            if sess.turn is not None:
                 raise RpcError(-32000, "cannot change config while a turn is running")
             cfg, value = (params or {}).get("configId"), (params or {}).get("value")
             if cfg == "model":
@@ -329,36 +544,44 @@ class Server:
             return {"configOptions": sess.config_options()}
         raise RpcError(-32601, f"method not found: {method}")
 
-    def run_prompt(self, sess, rid, text):
+    def finish(self, sess, turn, result=None, error=None):
+        with sess.lock:
+            if turn.answered:
+                return  # cancel already answered this prompt
+            turn.answered = True
+            if sess.turn is turn:
+                sess.turn = None
+            self.reply(turn.rid, result, error=error)
+
+    def run_prompt(self, sess, turn, text):
+        _tls.turn = turn
         try:
-            stop = self.run_turn(sess, text)
-            sess.busy = False
-            self.reply(rid, {"stopReason": stop})
+            stop = self.run_turn(sess, turn, text)
+            self.finish(sess, turn, result={"stopReason": stop})
         except RpcError as err:
-            sess.busy = False
-            self.reply(rid, error=err)
+            self.finish(sess, turn, error=err)
         except Exception as err:  # keep the adapter alive on bugs
             traceback.print_exc(file=sys.stderr)
-            sess.busy = False
-            self.reply(rid, error=RpcError(-32603, f"adapter error: {err}"))
+            self.finish(sess, turn, error=RpcError(-32603, f"adapter error: {err}"))
+        finally:
+            turn.finished.set()
 
-    def run_turn(self, sess, text):
-        coder = sess.coder
+    def run_turn(self, sess, turn, text):
+        coder = turn.coder
         coder.init_before_message()
-        sess.last_send_error = None
         message = text
         while message:
             coder.reflected_message = None
-            if self.drain(sess, coder.send_message(message)):
+            if self.drain(sess, turn, coder.send_message(message)):
                 return "cancelled"
-            if sess.last_send_error is not None:
-                err = sess.last_send_error
+            if turn.last_error is not None:
+                err = turn.last_error
                 key = os.environ.get("OPENAI_API_KEY") or ""
                 detail = str(err)
                 if key:
                     detail = detail.replace(key, "***")
                 raise RpcError(-32000, f"model request failed: {type(err).__name__}: {detail[:500]}")
-            if sess.cancel.is_set():
+            if turn.cancelled():
                 return "cancelled"
             if not coder.reflected_message:
                 break
@@ -366,12 +589,12 @@ class Server:
                 break
             coder.num_reflections += 1
             message = coder.reflected_message
-        return "cancelled" if sess.cancel.is_set() else "end_turn"
+        return "cancelled" if turn.cancelled() else "end_turn"
 
-    def drain(self, sess, gen):
+    def drain(self, sess, turn, gen):
         """Stream the generator's text as chunks. Returns True if the turn was cancelled."""
         while True:
-            if sess.cancel.is_set():
+            if turn.cancelled():
                 try:
                     gen.throw(KeyboardInterrupt())  # Aider's own interrupt path records the partial reply
                 except (StopIteration, KeyboardInterrupt):
@@ -380,9 +603,9 @@ class Server:
             try:
                 piece = next(gen)
             except StopIteration:
-                return sess.cancel.is_set()
+                return turn.cancelled()
             if piece:
-                sess.emit_text(piece)
+                sess.emit_text(piece, turn)
 
 
 def main():

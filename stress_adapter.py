@@ -584,6 +584,7 @@ def sc_shell_hang(lab, quick):
     """Allowed shell command sleeps ~120 s. Cancel must end the turn in 10 s and kill the command."""
     ad = lab.start()
     sid = lab.session(ad, ad.work)
+    base = set(descendants(ad.p.pid, process_table()))  # the adapter's own processes, before any command
     ad.reset()
     rid = ad.request("session/prompt", {"sessionId": sid, "prompt": [
         {"type": "text", "text": "S-SHELL-SLEEP run the command"}]})
@@ -594,8 +595,10 @@ def sc_shell_hang(lab, quick):
     seen = {}
     t_end = time.monotonic() + 8
     while time.monotonic() < t_end:
-        if ad.py_pid:
-            tree = descendants(ad.py_pid, process_table())
+        # Root at the shell wrapper that started the adapter. ad.py_pid is only the first child seen at
+        # start-up (a launcher stub), so a tree rooted there can miss the command's chain.
+        tree = [p for p in descendants(ad.p.pid, process_table()) if p not in base]
+        if tree:
             names = alive_names(tree)
             for pid in tree:
                 seen.setdefault(pid, names.get(pid, "?"))
