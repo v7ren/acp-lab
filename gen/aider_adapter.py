@@ -236,6 +236,65 @@ def _read_file(path):
         return ""
 
 
+LIST_SKIP_DIRS = {"node_modules", "__pycache__", "site-packages"}
+LIST_BINARY_EXT = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".pdf", ".zip", ".gz", ".tar", ".7z",
+                   ".exe", ".dll", ".so", ".dylib", ".pyc", ".pyd", ".class", ".jar", ".wasm", ".bin",
+                   ".mp3", ".mp4", ".mov", ".wav", ".ttf", ".otf", ".woff", ".woff2", ".sqlite", ".db"}
+LIST_MAX_FILES = 500          # files offered to the model at most
+LIST_MAX_VISITED = 5000       # directory entries looked at, so a huge tree stops the walk
+LIST_MAX_BYTES = 256 * 1024   # bigger files are not offered
+
+
+def inside_root(root, path):
+    """True if path (absolute) is root or below it. Symlinks are resolved first."""
+    base = os.path.normcase(os.path.realpath(root))
+    full = os.path.normcase(os.path.realpath(path))
+    try:
+        return os.path.commonpath([base, full]) == base
+    except ValueError:  # different drives
+        return False
+
+
+def _looks_binary(full):
+    try:
+        with open(full, "rb") as f:
+            return b"\0" in f.read(8192)
+    except OSError:
+        return True
+
+
+def list_session_files(root):
+    """Relative paths of text files under root that Aider may offer. Skips hidden entries, .git,
+    node_modules, venvs (a pyvenv.cfg marks one), binary-looking and oversized files, symlinks that
+    leave the folder. Bounded by LIST_MAX_FILES and LIST_MAX_VISITED."""
+    out, visited = [], 0
+    for dirpath, dirnames, filenames in os.walk(root):
+        keep = []
+        for d in sorted(dirnames):
+            if d.startswith(".") or d in LIST_SKIP_DIRS or os.path.isfile(os.path.join(dirpath, d, "pyvenv.cfg")):
+                continue
+            keep.append(d)
+        dirnames[:] = keep
+        for name in sorted(filenames):
+            visited += 1
+            if visited > LIST_MAX_VISITED or len(out) >= LIST_MAX_FILES:
+                return sorted(out)
+            full = os.path.join(dirpath, name)
+            if name.startswith(".") or os.path.splitext(name)[1].lower() in LIST_BINARY_EXT:
+                continue
+            if os.path.islink(full) and not inside_root(root, full):
+                continue
+            try:
+                if not os.path.isfile(full) or os.path.getsize(full) > LIST_MAX_BYTES:
+                    continue
+            except OSError:
+                continue
+            if _looks_binary(full):
+                continue
+            out.append(os.path.relpath(full, root))
+    return sorted(out)
+
+
 class AcpIO(InputOutput):
     """Aider's InputOutput with no console output. Permission asks go to the ACP client."""
 
@@ -284,10 +343,19 @@ class AcpCoder(EditBlockCoder):
     def keyboard_interrupt(self):
         pass  # never exit the adapter; cancel is handled by the ACP session
 
-    def check_for_file_mentions(self, content):
-        # Aider would stop the reply to ask "Add file to the chat?" before applying its edits.
-        # ACP asks per file at edit time instead (allowed_to_edit), so reply mentions are ignored.
-        return None
+    def get_all_relative_files(self):
+        """Files Aider may offer to add: real files under the session folder, bounded.
+
+        Aider has no git repo here, so its default would list only the files already in the chat,
+        and a mention of hello.txt could never match. Adding a file is still never automatic:
+        check_for_file_mentions asks the client first (ask_permission), like every other edit."""
+        return list_session_files(self.root)
+
+    def allowed_to_edit(self, path):
+        # Edits may only touch files inside the session folder, even when the model names another path.
+        if not inside_root(self.root, self.abs_root_path(path)):
+            return None
+        return super().allowed_to_edit(path)
 
     def _stale(self):
         return self.acp_turn is not None and self.acp_turn.cancelled()
@@ -570,8 +638,17 @@ class Server:
         coder = turn.coder
         coder.init_before_message()
         message = text
+        first = True
         while message:
             coder.reflected_message = None
+            if first:
+                # Files the prompt names (Aider's own mention flow). Each one asks the client first.
+                first = False
+                note = coder.check_for_file_mentions(message)
+                if turn.cancelled():
+                    return "cancelled"
+                if note:
+                    message = message + "\n\n" + note
             if self.drain(sess, turn, coder.send_message(message)):
                 return "cancelled"
             if turn.last_error is not None:

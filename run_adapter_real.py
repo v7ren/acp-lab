@@ -15,6 +15,7 @@ import getpass
 import json
 import os
 import random
+import secrets
 import shutil
 import subprocess
 import sys
@@ -168,7 +169,15 @@ def att_edit():
     d, a = run_adapter(main_env())
     try:
         hello = os.path.join(d, "hello.txt")
-        write_text(hello, "hello")
+        marker = None
+        if MOCK:
+            # The mock answers with the edit only if the model request holds this marker, so the
+            # edit proves the adapter sent the real file content.
+            marker = "MARK-" + secrets.token_hex(8)
+            MOCK_SRV.marker = marker
+            write_text(hello, f"hello\n{marker}\n")
+        else:
+            write_text(hello, "hello")
         a.answer = "allow"
         sid, _ = start_session(a, d)
         n0 = len(a.perms)
@@ -181,7 +190,8 @@ def att_edit():
                                                 for c in (u.get("content") or []))
                       for u in ups)
         asked = len(a.perms) - n0
-        ok = body == "hi" and located
+        expect = f"hi\n{marker}" if MOCK else "hi"
+        ok = body == expect and located
         return ("PASS" if ok else "FAIL"), (f"hello.txt={body!r}, tool_call with location/diff seen={located}, "
                                              f"permission asks={asked} (allowed)")
     finally:
@@ -331,10 +341,12 @@ def att_error():
         stop_adapter(d, a)
 
 
-def run_probe(name, attempt, *args):
+def run_probe(name, attempt, *args, retries=True):
+    """Runs the attempt, retrying on FAIL when retries is True. Every try is printed, none hidden."""
     noask = 0
     status, reason, tries = "FAIL", "", 0
-    for i in range(MAX_ATTEMPTS):
+    limit = MAX_ATTEMPTS if retries else 1
+    for i in range(limit):
         tries = i + 1
         try:
             status, reason = attempt(*args)
@@ -342,6 +354,7 @@ def run_probe(name, attempt, *args):
             status, reason = "FAIL", f"hang: {e}"
         except Exception as e:  # a harness problem is a FAIL for this probe, not a crash
             status, reason = "FAIL", f"harness error: {type(e).__name__}: {e}"
+        emit(f"    try {tries}/{limit}: {status} {reason}")
         if status == "NOASK":
             noask += 1
             if noask >= 2:
@@ -350,14 +363,18 @@ def run_probe(name, attempt, *args):
             continue
         if status in ("PASS", "SKIP"):
             break
-    retries = tries - 1
-    if retries and status != "SKIP":
-        reason += f" (after {retries} retr{'y' if retries == 1 else 'ies'})"
+    retried = tries - 1
+    if retried and status != "SKIP":
+        reason += f" (after {retried} retr{'y' if retried == 1 else 'ies'})"
     record(name, status if status != "NOASK" else "FAIL", reason)
+    return status
 
 
 def probe_stdout_clean():
     bad = list(BAD_LINES)
+    if not bad and RAW_COUNT[0] == 0:
+        # Only the probes that start adapters fill these counters: a partial run cannot judge them.
+        return record("stdout_clean", "SKIP", "no adapter output yet; run the full set to judge stdout")
     ok = not bad and RAW_COUNT[0] > 0
     detail = f"{RAW_COUNT[0]} stdout lines, all JSON-RPC 2.0" if ok else \
         f"{len(bad)} non-JSON-RPC stdout line(s), first: {bad[0] if bad else 'no stdout seen'}"
@@ -379,11 +396,42 @@ def check_key():
         sys.exit(f"OpenRouter refused this key (HTTP {e.code}). Make a new key and try again.")
 
 
+def plan():
+    """(name, runner). A runner takes retries=True or False and returns the probe's status."""
+    return [
+        ("stream", lambda r: run_probe("stream", att_stream, retries=r)),
+        ("edit", lambda r: run_probe("edit", att_edit, retries=r)),
+        ("perm_deny", lambda r: run_probe("perm_deny", att_create, "reject", retries=r)),
+        ("perm_allow", lambda r: run_probe("perm_allow", att_create, "allow", retries=r)),
+        ("shell_deny", lambda r: run_probe("shell_deny", att_shell, "reject", retries=r)),
+        ("shell_allow", lambda r: run_probe("shell_allow", att_shell, "allow", retries=r)),
+        ("cancel", lambda r: run_probe("cancel", att_cancel, retries=r)),
+        ("memory", lambda r: run_probe("memory", att_memory, retries=r)),
+        ("model_switch", lambda r: run_probe("model_switch", att_model_switch, retries=r)),
+        ("effort", lambda r: run_probe("effort", att_effort, retries=r)),
+        ("error", lambda r: run_probe("error", att_error, retries=r)),
+        ("stdout_clean", lambda r: probe_stdout_clean()),
+    ]
+
+
+ARGS = argparse.Namespace(only=None, repeat=1)
+
+
 def main():
-    global MOCK, MOCK_SRV
+    global MOCK, MOCK_SRV, ARGS
     ap = argparse.ArgumentParser()
     ap.add_argument("--mock", action="store_true")
+    ap.add_argument("--only", metavar="NAME", help="run only this probe, e.g. edit")
+    ap.add_argument("--repeat", type=int, default=1, metavar="N", help="run the --only probe N times")
     args = ap.parse_args()
+    names = [n for n, _ in plan()]
+    if args.only and args.only not in names:
+        ap.error(f"--only: unknown probe {args.only!r}; choose from {', '.join(names)}")
+    if args.repeat < 1:
+        ap.error("--repeat must be 1 or more")
+    if args.repeat > 1 and not args.only:
+        ap.error("--repeat needs --only NAME")
+    ARGS = args
     MOCK = args.mock
     results_path = MOCK_RESULTS if MOCK else REAL_RESULTS
     MOCK_SRV = Mock()  # localhost only; the main run's model in mock mode, and the 401 stub
@@ -394,18 +442,18 @@ def main():
             check_key()
             emit(f"mode: real, model {DEFAULT_MODEL}, switch to {SWITCH_MODEL}")
 
-        run_probe("stream", att_stream)
-        run_probe("edit", att_edit)
-        run_probe("perm_deny", att_create, "reject")
-        run_probe("perm_allow", att_create, "allow")
-        run_probe("shell_deny", att_shell, "reject")
-        run_probe("shell_allow", att_shell, "allow")
-        run_probe("cancel", att_cancel)
-        run_probe("memory", att_memory)
-        run_probe("model_switch", att_model_switch)
-        run_probe("effort", att_effort)
-        run_probe("error", att_error)
-        probe_stdout_clean()
+        for name, runner in plan():
+            if ARGS.only and name != ARGS.only:
+                continue
+            if ARGS.repeat > 1 and name != "stdout_clean":
+                passes = 0
+                for k in range(ARGS.repeat):
+                    emit(f"  run {k + 1}/{ARGS.repeat}")
+                    if runner(False) == "PASS":
+                        passes += 1
+                emit(f"{name} {passes}/{ARGS.repeat} PASS")
+            else:
+                runner(True)
 
         p, f, s = RESULTS.count("PASS"), RESULTS.count("FAIL"), RESULTS.count("SKIP")
         emit(f"TOTAL PASS {p}  FAIL {f}  SKIP {s}")

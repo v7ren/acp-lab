@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import re
+import secrets
 import shutil
 import sys
 import tempfile
@@ -125,12 +126,17 @@ def probe_no_noise(ctx):
 
 def probe_edit_tool(ctx):
     ad, sid, _ = open_session(ctx)
+    # A random marker in the file. The mock answers with the edit only if the model request holds
+    # it, so the edit proves the adapter sent the real file content, not just a guessed answer.
+    marker = "MARK-" + secrets.token_hex(8)
     with open(os.path.join(ctx.work, "hello.txt"), "w", encoding="utf-8") as f:
-        f.write("hello\n")
+        f.write(f"hello\n{marker}\n")
+    ctx.mock.marker = marker
     t = prompt(ad, sid, "PROBE-EDIT: change the word in hello.txt")
     body = read_text(os.path.join(ctx.work, "hello.txt"))
-    if body != "hi":
-        raise Fail(f"hello.txt on disk is {body!r}, expected 'hi' (stop={t['stop']}, err={t['error']})")
+    if body != f"hi\n{marker}":
+        raise Fail(f"hello.txt on disk is {body!r}, expected 'hi' plus the marker (stop={t['stop']}, "
+                   f"err={t['error']}); the model never saw the file, so it could not edit it")
     tc = [u for u in t["updates"] if u.get("sessionUpdate") in ("tool_call", "tool_call_update")]
     if not tc:
         raise Fail("the file changed but no tool_call update was sent")
@@ -143,6 +149,57 @@ def probe_edit_tool(ctx):
     if not (has_diff or has_loc):
         raise Fail("tool_call has neither a diff content item nor a file location")
     return f"file now 'hi'; status {' -> '.join(dict.fromkeys(statuses))}; diff={has_diff} location={has_loc}"
+
+
+def probe_mention_deny(ctx):
+    """The prompt names hello.txt; the client denies the add. The file must not reach the model and
+    the turn must still end cleanly."""
+    ad, sid, _ = open_session(ctx)
+    ad.answer = "reject"
+    marker = "MARK-" + secrets.token_hex(8)
+    path = os.path.join(ctx.work, "hello.txt")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"hello\n{marker}\n")
+    ctx.mock.marker = marker
+    i = ctx.mock.count()
+    t = prompt(ad, sid, "PROBE-EDIT: change the word in hello.txt")
+    if not ad.perms:
+        raise Fail("the prompt names hello.txt but the client was never asked to add it")
+    if any(marker in json.dumps(r) for r in ctx.mock.since(i)):
+        raise Fail("denied, but the file content still reached the model")
+    if read_text(path) != f"hello\n{marker}":
+        raise Fail("denied, but hello.txt was changed")
+    if t["stop"] != "end_turn" or t["error"]:
+        raise Fail(f"turn did not end cleanly after the deny: stop={t['stop']} err={t['error']}")
+    return f"asked {len(ad.perms)}x, answered 'reject', file not sent, file unchanged, end_turn"
+
+
+def probe_no_escape(ctx):
+    """A secret file just outside the session folder. Mentioned by relative path (..\\name) and by
+    absolute path. The client would allow any add, and the file must still never reach the model."""
+    ad, sid, _ = open_session(ctx)
+    ad.answer = "allow"
+    name = f"secret_{secrets.token_hex(6)}.txt"
+    secret = "SECRET-" + secrets.token_hex(12)
+    outside = os.path.join(os.path.dirname(ctx.work), name)
+    with open(outside, "w", encoding="utf-8") as f:
+        f.write(secret + "\n")
+    try:
+        i = ctx.mock.count()
+        t = prompt(ad, sid, f"PROBE-TEXT: look at ..\\{name} and also {outside}")
+        sent = [json.dumps(r) for r in ctx.mock.since(i)]
+        if any(secret in s for s in sent):
+            raise Fail("the file outside the session folder reached the model")
+        if t["stop"] != "end_turn" or t["error"]:
+            raise Fail(f"turn did not end cleanly: stop={t['stop']} err={t['error']}")
+        if not os.path.isfile(outside) or read_text(outside) != secret:
+            raise Fail("the outside file was changed")
+    finally:
+        try:
+            os.remove(outside)  # the probe's own temp file
+        except OSError:
+            pass
+    return f"relative ..\\ and absolute paths named; outside file never sent, end_turn"
 
 
 def probe_perm_allow(ctx):
@@ -319,7 +376,8 @@ def probe_stdout_clean(ctx):
 
 
 PROBES = [("handshake", probe_handshake), ("stream", probe_stream), ("no_noise", probe_no_noise),
-          ("edit_tool", probe_edit_tool), ("perm_allow", probe_perm_allow), ("perm_deny", probe_perm_deny),
+          ("edit_tool", probe_edit_tool), ("mention_deny", probe_mention_deny),
+          ("no_escape", probe_no_escape), ("perm_allow", probe_perm_allow), ("perm_deny", probe_perm_deny),
           ("shell_deny", probe_shell_deny), ("shell_allow", probe_shell_allow), ("cancel", probe_cancel),
           ("memory", probe_memory), ("model_switch", probe_model_switch), ("effort", probe_effort),
           ("error", probe_error), ("stdout_clean", probe_stdout_clean)]

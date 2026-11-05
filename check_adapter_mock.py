@@ -31,8 +31,23 @@ def _last_user(msgs):
     return ""
 
 
-def reply_for(msgs):
-    """Return (pieces, seconds between pieces, http status) for the scripted reply."""
+def _all_text(msgs):
+    """Every text the request carried: all roles and content parts, file bodies included."""
+    parts = []
+    for m in msgs:
+        c = m.get("content")
+        if isinstance(c, list):
+            c = "".join(p.get("text", "") for p in c if isinstance(p, dict))
+        parts.append(str(c or ""))
+    return "\n".join(parts)
+
+
+def reply_for(msgs, marker=None):
+    """Return (pieces, seconds between pieces, http status) for the scripted reply.
+
+    PROBE-EDIT answers with the edit only when the request contains the marker that the probe
+    wrote into hello.txt. The model sees that file only if the adapter sent it, so without the
+    marker the reply is a plain sentence with no edit."""
     text = _last_user(msgs)
     if "PROBE-FAIL" in text:
         return [], 0.0, 401
@@ -41,7 +56,9 @@ def reply_for(msgs):
     if "PROBE-COUNT" in text:
         return [f"{n}\n" for n in range(1, 301)], 0.05, 200
     if "PROBE-EDIT" in text:
-        return _pieces(AIDER_EDIT, 12), 0.02, 200
+        if marker and marker in _all_text(msgs):
+            return _pieces(AIDER_EDIT, 12), 0.02, 200
+        return _pieces("I cannot see that file, so I will not change it.", 12), 0.02, 200
     if "PROBE-CREATE" in text:
         return _pieces(AIDER_CREATE, 12), 0.02, 200
     if "PROBE-SHELL" in text:
@@ -59,6 +76,7 @@ def reply_for(msgs):
 class Mock:
     def __init__(self):
         self.requests = []
+        self.marker = None  # the probe sets this to the text it wrote into hello.txt
         self._lock = threading.Lock()
         mock = self
 
@@ -78,7 +96,7 @@ class Mock:
                     body = {}
                 with mock._lock:
                     mock.requests.append(body)
-                pieces, pause, status = reply_for(body.get("messages", []))
+                pieces, pause, status = reply_for(body.get("messages", []), mock.marker)
                 if status != 200:
                     err = json.dumps({"error": {"message": "Incorrect API key provided: sk-checker-fake",
                                                 "type": "invalid_request_error",
