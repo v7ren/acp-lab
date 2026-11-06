@@ -762,6 +762,8 @@ class Session:
                     return False
         finally:
             self.server.forget(box)
+        if turn.cancelled():
+            return False
         if "error" in box.get("msg", {}):
             allowed = False
         else:
