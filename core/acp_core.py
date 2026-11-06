@@ -131,7 +131,11 @@ class Session:
     def on_driver_exit(self):
         with self.lock:
             if self.dead is None:
-                self.dead = "the driver process exited"
+                try:
+                    code = self.proc.wait(2)
+                except subprocess.TimeoutExpired:
+                    code = "still running"
+                self.dead = f"the driver process exited (code {code})"
             self.ready.set()
             for turn in list(self.turns.values()):
                 turn.finished = True

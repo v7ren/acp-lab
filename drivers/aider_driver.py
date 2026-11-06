@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Aider driver for acp_core (see core/DRIVER-PROTOCOL.md). Runs Aider in-process, one driver per
 session. Environment: AIDER_MODEL, optional AIDER_MODEL_2, OPENAI_API_BASE / OPENAI_API_KEY."""
+import gc
 import json
 import os
 import re
@@ -624,6 +625,10 @@ class Agent:
             send({"t": "error", "turn": turn.n, "message": str(err)})
         finally:
             turn.finished.set()
+            # A cancelled turn leaves an abandoned HTTP stream in a reference cycle. If the automatic
+            # collector finalized it inside a later request, it could wait on the connection pool lock
+            # that the same thread already holds, and hang. So collect here, on the turn's own thread.
+            gc.collect()
             with self.mu:
                 self.turns = [t for t in self.turns if not t.finished.is_set()]
 
@@ -678,7 +683,9 @@ class Agent:
 
 
 def main():
+    gc.disable()   # see Agent.run: a cancelled model stream must not be finalized inside a later request
     agent = None
+    why = "end of stdin"
     for raw in sys.stdin.buffer:
         try:
             msg = json.loads(raw.decode("utf-8", "replace"))
@@ -689,6 +696,7 @@ def main():
             agent = Agent(msg.get("cwd") or os.getcwd())
             send(agent.capabilities())
         elif t == "stop":
+            why = "stop message"
             break
         elif agent is not None:
             if t == "prompt":
@@ -699,6 +707,8 @@ def main():
                 agent.cancel(msg.get("turn"))
             elif t == "set_option":
                 agent.set_option(msg.get("id"), msg.get("value"))
+    sys.stderr.write(f"driver: main loop ended: {why}\n")
+    sys.stderr.flush()
     if agent is not None:
         agent.shutdown()
     _OUT.flush()
