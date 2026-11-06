@@ -1,6 +1,6 @@
 # Lab only: opens a separate test copy of the workspace app with Aider available.
 $bin = $PSScriptRoot
-$exe = "D:\cargo-tgt-import\debugpuppet_master_app.exe"
+$exe = "D:\cargo-tgt-import\debug\puppet_master_app.exe"
 if (-not (Test-Path $exe)) { Write-Host "Test app not found: $exe"; exit 1 }
 $keyFile = Join-Path $bin "local-key.txt"
 $secure = Read-Host "OpenRouter key" -AsSecureString
