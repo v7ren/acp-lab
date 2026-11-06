@@ -55,3 +55,16 @@ Done when: a Python agent the lab never saw gets a working chat from one click.
 - A failed Approve left the dialog open with no clear next step.
 - Add chat only works for agents the app already knows, so a new CLI has no path to it.
 - Add a built-page start test. Dev mode hid the blank-screen bug, and only a built app showed it.
+
+## Any agent: pick the level first
+
+"Any agent" means every agent gets the best chat its design allows, and the app says what it can't do.
+
+| Agent | Level |
+| --- | --- |
+| Python, importable | In-process adapter (proven) |
+| Node, importable | Same idea, needs a Node runtime (not tested) |
+| Closed, with hooks or JSON | Wrapper (permissions only if it can pause) |
+| Closed, terminal only | Text shim, no real permissions |
+
+So the generator first picks the strongest level that works, then writes for it. The catalog keeps `runtime` as data, so adding Node and the lower levels stays a small change.
