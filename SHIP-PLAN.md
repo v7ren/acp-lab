@@ -68,3 +68,7 @@ Done when: a Python agent the lab never saw gets a working chat from one click.
 | Closed, terminal only | Text shim, no real permissions |
 
 So the generator first picks the strongest level that works, then writes for it. The catalog keeps `runtime` as data, so adding Node and the lower levels stays a small change.
+
+## Status, 2026-11-06
+
+Step 1 runs in a test copy with no lab files: Aider installed with `uv`, Add chat, key from Keys, real reply. pm-workspace commits 6be4295 to c805ff6. Not done: clean Windows account, Deny in the app, real model switch. The Sign-in-style failure on earlier tries was never explained.
