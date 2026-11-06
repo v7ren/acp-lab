@@ -78,6 +78,21 @@ pre { margin:0; padding:12px; background:var(--panel); border:1px solid var(--li
 </section>
 
 <section>
+  <h2>New: Aider inside the real workspace app</h2>
+  <p>The founder ran the generated Aider adapter in a test copy of the workspace app, in the normal Chat tab, with real DeepSeek. No adapter or app code changed to do it, only a lab wrapper.</p>
+  <div class="scroll"><table>
+    <tr><th>Seen in the app</th><th>Result</th></tr>
+    <tr><td>Reply streams into Chat</td><td class="s full">works</td></tr>
+    <tr><td>Permission card for a new file</td><td class="s full">card shown</td></tr>
+    <tr><td>Permission card for a shell command, Allow</td><td class="s full">works</td></tr>
+    <tr><td>Stop during a long reply</td><td class="s full">works</td></tr>
+    <tr><td>Model and effort pickers</td><td class="s part">shown, switch not proven</td></tr>
+    <tr><td>Deny in the app</td><td class="s part">not seen yet</td></tr>
+  </table></div>
+  <p class="note">What still feels different: thinking shows as plain text, edits show as raw SEARCH/REPLACE text, the shell output did not appear in the chat, and context use is not reported. This used a lab wrapper in the founder's PATH, so it cannot ship like this. The test also found a real bug: built copies of the workspace app went blank. That is fixed in pm-workspace.</p>
+</section>
+
+<section>
   <h2>New: second agent, Open Interpreter</h2>
   <p>A Haiku agent wrote <code>gen/oi_adapter.py</code> from the same neutral brief, which names no agent. Open Interpreter is a very different agent: it writes code and runs it, and Aider edits files. The same checks graded it.</p>
   <div class="scroll"><table>
