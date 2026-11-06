@@ -9,6 +9,7 @@ $key = [Net.NetworkCredential]::new("", $secure).Password
 $key = $null
 $env:PATH = "$bin;$env:PATH"
 $env:PUPPET_MASTER_PROFILE = "aider-test"
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9444"
 try {
   Write-Host "Test app is open. Close it to delete the saved key."
   Start-Process -FilePath $exe -Wait
