@@ -378,12 +378,139 @@ def probe_stdout_clean(ctx):
     return f"{len(lines)} stdout lines, all JSON-RPC 2.0"
 
 
+def thought_text(t):
+    return "".join((u.get("content") or {}).get("text", "") for u in t["updates"]
+                   if u.get("sessionUpdate") == "agent_thought_chunk" and isinstance(u.get("content"), dict))
+
+
+def tool_text(updates):
+    """Text carried by the content items of tool_call / tool_call_update notifications."""
+    out = []
+    for u in updates:
+        if u.get("sessionUpdate") not in ("tool_call", "tool_call_update"):
+            continue
+        for c in u.get("content") or []:
+            inner = c.get("content") if isinstance(c, dict) else None
+            if isinstance(inner, dict):
+                out.append(str(inner.get("text", "")))
+    return "\n".join(out)
+
+
+def probe_thought_split(ctx):
+    """Fake reasoning arrives as reasoning deltas, cut into 3-character pieces. It must reach the client
+    as agent_thought_chunk, and the answer alone as agent_message_chunk, with no header lines."""
+    ad, sid, _ = open_session(ctx)
+    t = prompt(ad, sid, "PROBE-THINK: what word is the answer?")
+    if t["stop"] != "end_turn":
+        raise Fail(f"stopReason={t['stop']!r}, err={t['error']}")
+    thought, msg = thought_text(t), t["text"]
+    if "Weighing the riddle" not in thought:
+        raise Fail(f"reasoning did not arrive as agent_thought_chunk; thought={thought[:80]!r}")
+    if "Weighing" in msg:
+        raise Fail(f"reasoning text also arrived in agent_message_chunk: {msg[:100]!r}")
+    if "pineapple" not in msg:
+        raise Fail(f"the answer is missing from agent_message_chunk: {msg[:100]!r}")
+    if re.search(r"THINKING|ANSWER|►", msg):
+        raise Fail(f"a reasoning header line is in the message text: {msg[:120]!r}")
+    return "reasoning in thought chunks only; answer alone in message chunks; no header lines"
+
+
+def probe_thought_inline(ctx):
+    """The model writes its reasoning inline as think tags, cut into 3-character pieces, so each tag is
+    split across chunks. The tags must not reach the message text and the reasoning must be a thought."""
+    ad, sid, _ = open_session(ctx)
+    t = prompt(ad, sid, "PROBE-THINK-INLINE: what word is the answer?")
+    if t["stop"] != "end_turn":
+        raise Fail(f"stopReason={t['stop']!r}, err={t['error']}")
+    thought, msg = thought_text(t), t["text"]
+    if "Weighing the riddle" not in thought:
+        raise Fail(f"inline reasoning did not arrive as agent_thought_chunk; thought={thought[:80]!r}")
+    if re.search(r"</?think|Weighing", msg):
+        raise Fail(f"think tags or reasoning text in the message chunks: {msg[:120]!r}")
+    if "pineapple" not in msg:
+        raise Fail(f"the answer is missing from agent_message_chunk: {msg[:100]!r}")
+    return "inline think tags split across chunks; reasoning as thought, answer as message"
+
+
+def probe_edit_hidden(ctx):
+    """Prose before and after a SEARCH/REPLACE block streams; the block itself never appears as text.
+    The edit must still be made on disk and reported as a tool_call of kind edit with a diff."""
+    ad, sid, _ = open_session(ctx)
+    marker = "MARK-" + secrets.token_hex(8)
+    with open(os.path.join(ctx.work, "hello.txt"), "w", encoding="utf-8") as f:
+        f.write(f"hello\n{marker}\n")
+    ctx.mock.marker = marker
+    t = prompt(ad, sid, "PROBE-EDIT-PROSE: change the word in hello.txt")
+    body = read_text(os.path.join(ctx.work, "hello.txt"))
+    if body != f"hi\n{marker}":
+        raise Fail(f"hello.txt on disk is {body!r}, expected 'hi' plus the marker (stop={t['stop']})")
+    msg = t["text"]
+    found = [m for m in ("<<<<<<<", "=======", ">>>>>>>", "SEARCH", "REPLACE") if m in msg]
+    if found:
+        raise Fail(f"edit block text in agent_message_chunk: {found}; text {msg[:160]!r}")
+    for prose in ("Sure, I will change the word.", "Done, hello.txt is updated."):
+        if prose not in msg:
+            raise Fail(f"text around the block did not stream: {prose!r} missing from {msg[:160]!r}")
+    if not any(u.get("sessionUpdate") == "tool_call" and u.get("kind") == "edit" for u in t["updates"]):
+        raise Fail("no tool_call with kind 'edit'")
+    diffs = [c for u in t["updates"] if u.get("sessionUpdate") == "tool_call_update"
+             for c in (u.get("content") or []) if isinstance(c, dict) and c.get("type") == "diff"]
+    if not any(str(d.get("path", "")).replace("\\", "/").endswith("/hello.txt") and marker in (d.get("newText") or "")
+               for d in diffs):
+        raise Fail(f"no diff with the real path and the new text; diffs={str(diffs[:1])[:160]}")
+    return "block hidden from text; prose streamed; tool_call kind edit with diff at hello.txt"
+
+
+def probe_shell_output(ctx):
+    """An allowed shell command: one permission card (kind execute), a tool_call of kind execute, and
+    its output in a completed tool_call_update. Aider's second question 'Add command output' is never
+    shown to the client."""
+    ad, sid, _ = open_session(ctx)
+    ad.answer = "allow"
+    tok = "SHOUT-" + secrets.token_hex(6)
+    t = prompt(ad, sid, f"PROBE-SHELL-OUT: run echo {tok}")
+    run_perms = [p for p in ad.perms if (p.get("toolCall") or {}).get("kind") == "execute"]
+    if len(ad.perms) != 1 or len(run_perms) != 1:
+        titles = [(p.get("toolCall") or {}).get("title", "")[:50] for p in ad.perms]
+        raise Fail(f"expected exactly one permission request for the shell command, got {len(ad.perms)}: {titles}")
+    if any("add command output" in json.dumps(p).lower() for p in ad.perms):
+        raise Fail("the client was asked 'Add command output to the chat?' as well")
+    calls = [u for u in t["updates"] if u.get("sessionUpdate") == "tool_call" and u.get("kind") == "execute"]
+    if not calls:
+        raise Fail("no tool_call with kind 'execute' for the allowed command")
+    done = [u for u in t["updates"] if u.get("sessionUpdate") == "tool_call_update"
+            and u.get("status") in ("completed", "failed") and tok in tool_text([u])]
+    if not done:
+        raise Fail(f"the command output {tok} is not in any tool_call_update; updates "
+                   f"{[u.get('status') for u in t['updates'] if u.get('sessionUpdate') == 'tool_call_update']}")
+    if not any(u.get("status") == "completed" for u in done):
+        raise Fail(f"output reported but status is not completed: {[u.get('status') for u in done]}")
+    return f"one permission (execute); tool_call execute; output {tok} in a completed update"
+
+
+def probe_usage(ctx):
+    """Context use: when the adapter sends usage_update, used and size must be real positive numbers
+    with used <= size. The mock model has no known context window, so none is sent (SKIP)."""
+    ad, sid, _ = open_session(ctx)
+    t = prompt(ad, sid, "PROBE-TEXT: say the word")
+    ups = [u for u in t["updates"] if u.get("sessionUpdate") == "usage_update"]
+    if not ups:
+        raise Skip("no usage_update: the mock model has no known context window")
+    u = ups[-1]
+    used, size = u.get("used"), u.get("size")
+    if not (isinstance(used, int) and isinstance(size, int) and 0 < used <= size):
+        raise Fail(f"usage_update has bad numbers: used={used!r} size={size!r}")
+    return f"usage_update used={used} size={size}"
+
+
 PROBES = [("handshake", probe_handshake), ("stream", probe_stream), ("no_noise", probe_no_noise),
           ("edit_tool", probe_edit_tool), ("mention_deny", probe_mention_deny),
           ("no_escape", probe_no_escape), ("perm_allow", probe_perm_allow), ("perm_deny", probe_perm_deny),
           ("shell_deny", probe_shell_deny), ("shell_allow", probe_shell_allow), ("cancel", probe_cancel),
           ("memory", probe_memory), ("model_switch", probe_model_switch), ("effort", probe_effort),
-          ("error", probe_error), ("stdout_clean", probe_stdout_clean)]
+          ("error", probe_error), ("stdout_clean", probe_stdout_clean),
+          ("thought_split", probe_thought_split), ("thought_inline", probe_thought_inline),
+          ("edit_hidden", probe_edit_hidden), ("shell_output", probe_shell_output), ("usage", probe_usage)]
 
 
 def run_probe(name, fn, ctx):

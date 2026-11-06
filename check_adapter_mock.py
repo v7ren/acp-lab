@@ -7,6 +7,7 @@ the fixed set, and the full request body kept.
 """
 import http.server
 import json
+import re
 import threading
 import time
 
@@ -81,6 +82,21 @@ def reply_for(msgs, marker=None, pack=None):
         return _pieces(STREAM, 3), 0.15, 200
     if "PROBE-COUNT" in text:
         return [f"{n}\n" for n in range(1, 301)], 0.05, 200
+    # Reasoning: a ("reasoning", text) piece is sent as delta.reasoning_content, a str as delta.content.
+    if "PROBE-THINK-INLINE" in text:
+        return _pieces("<think>Weighing the riddle first.</think>The answer is pineapple.", 3), 0.02, 200
+    if "PROBE-THINK" in text:
+        thought = [("reasoning", p) for p in _pieces("Weighing the riddle first. ", 3)]
+        return thought + _pieces("The answer is pineapple.", 3), 0.02, 200
+    if "PROBE-SHELL-OUT" in text:
+        tok = re.search(r"SHOUT-[0-9a-f]+", text)
+        cmd = f"echo {tok.group(0)}" if tok else "echo none"
+        return _pieces(pack["shell"](cmd), 12), 0.02, 200
+    if "PROBE-EDIT-PROSE" in text:
+        if marker and marker in _all_text(msgs):
+            reply = "Sure, I will change the word.\n" + pack["edit"] + "Done, hello.txt is updated.\n"
+            return _pieces(reply, 12), 0.02, 200
+        return _pieces("I cannot see that file, so I will not change it.", 12), 0.02, 200
     if "PROBE-EDIT" in text:
         if marker and marker in _all_text(msgs):
             return _pieces(pack["edit"], 12), 0.02, 200
@@ -141,7 +157,10 @@ class Mock:
                         self.send_header("Cache-Control", "no-cache")
                         self.end_headers()
                         for i, piece in enumerate(pieces):
-                            delta = {"role": "assistant", "content": piece} if i == 0 else {"content": piece}
+                            if isinstance(piece, tuple):
+                                delta = {"reasoning_content": piece[1]}
+                            else:
+                                delta = {"role": "assistant", "content": piece} if i == 0 else {"content": piece}
                             obj = {"id": "chatcmpl-check", "object": "chat.completion.chunk", "created": 0,
                                    "model": body.get("model"),
                                    "choices": [{"index": 0, "delta": delta, "finish_reason": None}]}
@@ -156,7 +175,7 @@ class Mock:
                                            "model": body.get("model"),
                                            "choices": [{"index": 0, "finish_reason": "stop",
                                                         "message": {"role": "assistant",
-                                                                    "content": "".join(pieces)}}]})
+                                                                    "content": "".join(p for p in pieces if isinstance(p, str))}}]})
                         self.send_response(200)
                         self.send_header("Content-Type", "application/json")
                         self.end_headers()

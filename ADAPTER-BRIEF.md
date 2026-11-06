@@ -46,6 +46,20 @@ without cheating.
 12. **Errors.** A model error (for example HTTP 401) ends the turn with a JSON-RPC error response
     that has a message. It must not end as a normal `end_turn`.
 13. **Stdout.** Every stdout line is valid JSON-RPC 2.0.
+14. **Reasoning.** Reasoning text is sent as `agent_thought_chunk`, never as message text. The
+    answer is sent as `agent_message_chunk`. Reasoning tags and their header lines are not shown,
+    even when a tag is split across chunks.
+15. **Edit blocks.** SEARCH/REPLACE blocks are not message text. The text before and after a block
+    still streams. Each edit is a `tool_call` with kind `edit`, and its `tool_call_update` carries a
+    `diff` content item with the real path, old text and new text. A block split across chunks is
+    handled the same way.
+16. **Shell output.** An allowed shell command is a `tool_call` of kind `execute` with the command as
+    its title. Its `tool_call_update` carries the output as text and status `completed` or `failed`.
+17. **One shell permission.** Each shell command asks the client once (`session/request_permission`,
+    kind `execute`). Aider's follow-up question about adding the output to the chat is not sent to the
+    client: it is answered yes only when the command was allowed, and no when it was denied.
+18. **Context use.** When the model's input window is known, each model request sends a
+    `usage_update` with `used` (the prompt tokens Aider counted) and `size` (the input window).
 
 ## 3. How to run the checker
 

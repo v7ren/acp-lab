@@ -34,6 +34,7 @@ from aider import models  # noqa: E402
 from aider.coders import base_coder  # noqa: E402
 from aider.coders.editblock_coder import EditBlockCoder  # noqa: E402
 from aider.io import InputOutput  # noqa: E402
+from aider.reasoning_tags import REASONING_TAG  # noqa: E402
 
 PROTOCOL_VERSION = 1
 EFFORTS = ["low", "medium", "high"]
@@ -44,6 +45,11 @@ MAX_LIVE_TURNS = 3           # turns (cancelled ones included) whose worker may 
 RETRY_GIVE_UP_SECONDS = 4    # Aider's backoff waits 0.25, 0.5, 1, 2, 4 s, then gives up: about 8 s in all
 TOKEN_CHUNK = 4096
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+SHELL_SHOW_CHARS = 20000     # command output sent to the client as a tool call; longer output is cut
+SEARCH_LINE = re.compile(r"<{5,9} SEARCH\s*$")
+REPLACE_LINE = re.compile(r">{5,9} REPLACE\s*$")
+SEARCH_PREFIX = re.compile(r"<{0,9}( ?S?E?A?R?C?H?)?")   # a line that may still become a SEARCH line
+MAX_CANDIDATES = 2           # single-word prose lines held back: one may be a block's filename
 
 # Aider module globals changed at runtime. No Aider file is edited.
 # RETRY_TIMEOUT: base_coder compares its backoff with this name, so a 60 s give-up becomes ~8 s.
@@ -148,6 +154,12 @@ def run_cmd(command, verbose=False, error_print=None, cwd=None):
         for piece in iter(lambda: proc.stdout.read(4096), b""):
             chunks.append(piece)
 
+    # The command is reported to the client as an execute tool call, with its output when it ends.
+    sess = turn.coder.acp
+    tid = "shell-" + uuid.uuid4().hex[:12]
+    if sess is not None:
+        sess.emit({"sessionUpdate": "tool_call", "toolCallId": tid, "title": command, "kind": "execute",
+                   "status": "in_progress", "rawInput": {"command": command}}, turn)
     reader = threading.Thread(target=pump, daemon=True)
     reader.start()
     try:
@@ -161,11 +173,155 @@ def run_cmd(command, verbose=False, error_print=None, cwd=None):
     reader.join(5)
     output = b"".join(chunks).decode("utf-8", "replace")
     if turn.cancelled():
-        return 1, output + "\n[cancelled]"
-    return proc.returncode, output
+        output += "\n[cancelled]"
+    rc = proc.returncode
+    if sess is not None:
+        shown = output if len(output) <= SHELL_SHOW_CHARS else output[:SHELL_SHOW_CHARS] + "\n[output cut]"
+        sess.emit({"sessionUpdate": "tool_call_update", "toolCallId": tid,
+                   "status": "completed" if rc == 0 else "failed",
+                   "content": [{"type": "content", "content": {"type": "text",
+                                "text": shown or "(no output)"}}],
+                   "rawOutput": {"exitCode": rc}}, turn)
+    if turn.cancelled():
+        return 1, output
+    return rc, output
 
 
 base_coder.run_cmd = run_cmd
+
+
+class BlockFilter:
+    """Cuts Aider's SEARCH/REPLACE blocks out of the streamed answer text, piece by piece.
+
+    A block is: a filename line, then a SEARCH line, the search and replace lines, a REPLACE line,
+    and optionally a closing fence. Everything else is prose and is streamed as it arrives. A prose
+    line with no space in it may be the filename, so it is held back until the next line shows
+    whether a SEARCH line follows; a block's filename is then dropped, never shown.
+    feed() returns the text to show now; finish() returns what is left at the end of the stream.
+    A block cut off by a cancel leaves no text."""
+
+    def __init__(self):
+        self.mode = "prose"       # prose | edit (inside a block) | after (just past REPLACE)
+        self.buf = ""            # text not yet decided, or the rest of a line being dropped
+        self.committed = False   # the current line is prose and its text is already shown
+        self.dropping = False    # the rest of the current line is a fence after a block: dropped
+        self.candidates = []     # held-back single-word prose lines, oldest first
+
+    def _release(self):
+        out, self.candidates = self.candidates, []
+        return out
+
+    def feed(self, piece):
+        out = []
+        self.buf += piece
+        while True:
+            if self.dropping:
+                nl = self.buf.find("\n")
+                if nl < 0:
+                    self.buf = ""
+                    break
+                self.buf = self.buf[nl + 1:]
+                self.dropping = False
+                continue
+            if self.mode == "edit":
+                nl = self.buf.find("\n")
+                if nl < 0:
+                    break
+                line, self.buf = self.buf[:nl], self.buf[nl + 1:]
+                if REPLACE_LINE.match(line):
+                    self.mode = "after"
+                continue
+            if self.committed:
+                nl = self.buf.find("\n")
+                if nl < 0:
+                    out.append(self.buf)
+                    self.buf = ""
+                    break
+                out.append(self.buf[:nl + 1])
+                self.buf = self.buf[nl + 1:]
+                self.committed = False
+                continue
+            nl = self.buf.find("\n")
+            line = self.buf if nl < 0 else self.buf[:nl]
+            if self.mode == "after":
+                if line.startswith("```"):
+                    self.mode = "prose"
+                    self.dropping = True       # the fence that closes the block
+                    continue
+                if nl < 0 and "```".startswith(line):
+                    break                      # may still become the closing fence
+                self.mode = "prose"
+            if nl < 0:
+                if not line or SEARCH_PREFIX.fullmatch(line):
+                    break                      # could still be a SEARCH line
+                if " " in line or "\t" in line:
+                    out.extend(self._release())
+                    self.committed = True      # clearly prose: show it as it streams
+                    continue
+                break                          # one word so far: could be a filename
+            self.buf = self.buf[nl + 1:]
+            if SEARCH_LINE.match(line):
+                self.candidates = []           # the line before a SEARCH line was its filename
+                self.mode = "edit"
+                continue
+            text = line + "\n"
+            if line.strip() and not any(c.isspace() for c in line) and len(line) <= 300:
+                self.candidates.append(text)
+                if len(self.candidates) > MAX_CANDIDATES:
+                    out.append(self.candidates.pop(0))
+            else:
+                out.extend(self._release())
+                out.append(text)
+        return [s for s in out if s]
+
+    def finish(self):
+        """End of stream: show what is still held, unless it is inside a block or a block marker."""
+        out = []
+        if self.mode != "edit" and not self.dropping:
+            out.extend(self._release())
+            if self.buf and not (self.mode == "after" or SEARCH_LINE.match(self.buf)):
+                out.append(self.buf)
+        self.buf, self.candidates, self.mode, self.dropping = "", [], "prose", False
+        return [s for s in out if s]
+
+
+class InlineThink:
+    """Splits content text at think tags (the reasoning tag names), which may be cut across pieces.
+    feed() and flush() return (is_reasoning, text) pairs."""
+
+    def __init__(self, names):
+        self.tags = [f"<{n}>" for n in names] + [f"</{n}>" for n in names]
+        self.opens = {f"<{n}>" for n in names}
+        self.buf = ""
+        self.inside = False
+
+    def feed(self, piece):
+        s, self.buf = self.buf + piece, ""
+        out, i = [], 0
+        while True:
+            hits = [(s.find(t, i), t) for t in self.tags if s.find(t, i) >= 0]
+            if not hits:
+                break
+            j, t = min(hits, key=lambda h: (h[0], -len(h[1])))
+            if j > i:
+                out.append((self.inside, s[i:j]))
+            i = j + len(t)
+            self.inside = t in self.opens
+        rest = s[i:]
+        longest = max((len(t) for t in self.tags), default=1) - 1
+        for k in range(min(len(rest), longest), 0, -1):
+            if any(t.startswith(rest[-k:]) for t in self.tags):
+                self.buf = rest[-k:]
+                rest = rest[:-k]
+                break
+        if rest:
+            out.append((self.inside, rest))
+        return out
+
+    def flush(self):
+        out = [(self.inside, self.buf)] if self.buf else []
+        self.buf = ""
+        return out
 
 
 class Turn:
@@ -175,6 +331,7 @@ class Turn:
         self.rid = rid
         self.coder = coder
         self.answered = False                # guarded by Session.lock
+        self.shell_allowed = False           # the client allowed a shell command not yet reported
         self.finished = threading.Event()    # the worker thread has returned
         self.last_error = None
         self._cancel = threading.Event()
@@ -304,7 +461,12 @@ class AcpIO(InputOutput):
 
     def confirm_ask(self, question, default="y", subject=None, explicit_yes_required=False,
                     group=None, allow_never=False):
-        return self.session.ask_permission(question, subject, current_turn())
+        turn = current_turn()
+        if question == "Add command output to the chat?":
+            # Aider's second shell question. Only the first question is a client permission. It is
+            # answered yes here when the client allowed the command, and never asked of the client.
+            return self.session.take_shell_go_ahead(turn)
+        return self.session.ask_permission(question, subject, turn)
 
     def offer_url(self, url, prompt="Open URL for more info?", allow_never=True):
         return False  # never open a browser
@@ -374,6 +536,84 @@ class AcpCoder(EditBlockCoder):
             if turn is not None:
                 turn.last_error = err
             raise
+
+    def calculate_and_show_tokens_and_cost(self, messages, completion=None):
+        """Aider's own prompt-token count for this request, sent as usage_update (context in use).
+        Sent only when Aider knows the model's input window, since the update carries the size."""
+        before = self.message_tokens_sent
+        super().calculate_and_show_tokens_and_cost(messages, completion)
+        used = self.message_tokens_sent - before
+        window = (getattr(self.main_model, "info", None) or {}).get("max_input_tokens") or 0
+        turn = self.acp_turn
+        if self.acp is not None and turn is not None and used > 0 and window > 0:
+            self.acp.emit({"sessionUpdate": "usage_update", "used": int(used), "size": int(window)}, turn)
+
+    def show_send_output_stream(self, completion):
+        """Aider's stream loop, yielding typed pieces: ("thought", text) for reasoning and
+        ("text", text) for the answer, with SEARCH/REPLACE blocks cut out. partial_response_content
+        still gets the raw text with Aider's reasoning tags, because Aider parses edits from it."""
+        reasoning_tags = {"think", self.main_model.reasoning_tag} - {None, ""}
+        inline = InlineThink(reasoning_tags)
+        blocks = BlockFilter()
+        received_content = False
+
+        def typed(pairs):
+            events = []
+            for is_reasoning, seg in pairs:
+                if is_reasoning:
+                    events.append(("thought", seg))
+                else:
+                    events.extend(("text", s) for s in blocks.feed(seg))
+            return events
+
+        for chunk in completion:
+            if len(chunk.choices) == 0:
+                continue
+            if getattr(chunk.choices[0], "finish_reason", None) == "length":
+                raise base_coder.FinishReasonLength()
+            delta = chunk.choices[0].delta
+            try:
+                func = delta.function_call
+                for k, v in func.items():
+                    if k in self.partial_response_function_call:
+                        self.partial_response_function_call[k] += v
+                    else:
+                        self.partial_response_function_call[k] = v
+                received_content = True
+            except AttributeError:
+                pass
+
+            text, events = "", []
+            reasoning_content = getattr(delta, "reasoning_content", None)
+            if reasoning_content is None:
+                reasoning_content = getattr(delta, "reasoning", None)
+            if reasoning_content:
+                if not self.got_reasoning_content:
+                    text += f"<{REASONING_TAG}>\n\n"
+                text += reasoning_content
+                self.got_reasoning_content = True
+                received_content = True
+                events.append(("thought", reasoning_content))
+            content = getattr(delta, "content", None)
+            if content:
+                if self.got_reasoning_content and not self.ended_reasoning_content:
+                    text += f"\n\n</{self.reasoning_tag_name}>\n\n"
+                    self.ended_reasoning_content = True
+                text += content
+                received_content = True
+                events.extend(typed(inline.feed(content)))
+            if received_content:
+                self._stop_waiting_spinner()
+            self.partial_response_content += text
+            for ev in events:
+                yield ev
+
+        for ev in typed(inline.flush()):
+            yield ev
+        for s in blocks.finish():
+            yield ("text", s)
+        if not received_content:
+            self.io.tool_warning("Empty response received from LLM. Check your provider account?")
 
     def apply_edits(self, edits, dry_run=False):
         if self._stale():
@@ -492,11 +732,22 @@ class Session:
     def emit_text(self, text, turn):
         self.emit({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}}, turn)
 
+    def emit_thought(self, text, turn):
+        self.emit({"sessionUpdate": "agent_thought_chunk", "content": {"type": "text", "text": text}}, turn)
+
+    def take_shell_go_ahead(self, turn):
+        """Aider's 'Add command output' question: yes only if the client allowed the shell command
+        this turn. Consumed, so it answers one command's question once."""
+        if turn is None:
+            return False
+        allowed, turn.shell_allowed = turn.shell_allowed, False
+        return allowed
+
     def ask_permission(self, question, subject, turn):
         """Block the turn's worker until the client answers. Deny when the turn is cancelled."""
         if turn is None or turn.cancelled():
             return False
-        shell = "shell" in question.lower()
+        shell = question.lower().startswith("run shell")
         title = question if not subject else f"{question}\n{subject}"
         tid = "perm-" + uuid.uuid4().hex[:12]
         ev, box = self.server.request("session/request_permission", {
@@ -512,9 +763,13 @@ class Session:
         finally:
             self.server.forget(box)
         if "error" in box.get("msg", {}):
-            return False
-        outcome = (box.get("msg", {}).get("result") or {}).get("outcome") or {}
-        return outcome.get("outcome") == "selected" and outcome.get("optionId") == "allow"
+            allowed = False
+        else:
+            outcome = (box.get("msg", {}).get("result") or {}).get("outcome") or {}
+            allowed = outcome.get("outcome") == "selected" and outcome.get("optionId") == "allow"
+        if shell:
+            turn.shell_allowed = allowed
+        return allowed
 
 
 class Server:
@@ -681,8 +936,12 @@ class Server:
                 piece = next(gen)
             except StopIteration:
                 return turn.cancelled()
-            if piece:
-                sess.emit_text(piece, turn)
+            kind, text = piece
+            if text:
+                if kind == "thought":
+                    sess.emit_thought(text, turn)
+                else:
+                    sess.emit_text(text, turn)
 
 
 def main():
