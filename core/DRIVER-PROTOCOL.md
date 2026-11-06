@@ -64,3 +64,7 @@ Flags are declarations. A checker uses them to decide which protocol checks appl
 - One live driver per session. When it exits, open turns get an error and later prompts fail.
 - On stop (client closed stdin) the core sends `stop`, waits 3 s, then kills the driver's process
   tree by PID.
+
+## Python helper
+
+`core/driver_kit.py` is an optional helper for drivers written in Python: the message loop, turn registry, cancel (flag, child process trees, open asks), asks and stop. It is not part of the protocol.

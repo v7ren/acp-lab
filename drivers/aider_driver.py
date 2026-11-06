@@ -2,7 +2,6 @@
 """Aider driver for acp_core (see core/DRIVER-PROTOCOL.md). Runs Aider in-process, one driver per
 session. Environment: AIDER_MODEL, optional AIDER_MODEL_2, OPENAI_API_BASE / OPENAI_API_KEY."""
 import gc
-import json
 import os
 import re
 import subprocess
@@ -11,10 +10,10 @@ import threading
 import time
 import uuid
 
-_OUT = sys.stdout.buffer
-sys.stdout = sys.stderr   # Aider and litellm print to stdout; the protocol owns the real one
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "core"))
+import driver_kit  # noqa: E402  (first: it takes over stdout, and Aider prints to stdout)
+from driver_kit import kill_tree, send  # noqa: E402
 
-import psutil  # noqa: E402
 import tiktoken.core as _tiktoken_core  # noqa: E402
 from aider import models  # noqa: E402
 from aider.coders import base_coder  # noqa: E402
@@ -40,7 +39,6 @@ LIST_MAX_FILES, LIST_MAX_VISITED, LIST_MAX_BYTES = 500, 5000, 256 * 1024
 
 base_coder.RETRY_TIMEOUT = 4    # Aider's retry backoff gives up after about 8 s instead of 60 s
 _orig_encode = _tiktoken_core.Encoding.encode
-_out_lock = threading.Lock()
 _tls = threading.local()
 
 
@@ -57,13 +55,6 @@ def _encode_in_chunks(self, text, *args, **kwargs):
 _tiktoken_core.Encoding.encode = _encode_in_chunks
 
 
-def send(obj):
-    data = (json.dumps(obj) + "\n").encode("ascii")
-    with _out_lock:
-        _OUT.write(data)
-        _OUT.flush()
-
-
 def clean(obj):
     """Copy of obj with lone surrogates replaced, so it can be sent to a model."""
     if isinstance(obj, str):
@@ -73,33 +64,6 @@ def clean(obj):
     if isinstance(obj, (list, tuple)):
         return type(obj)(clean(v) for v in obj)
     return obj
-
-
-def kill_tree(pid):
-    try:
-        root = psutil.Process(pid)
-    except psutil.Error:
-        return
-    victims = {}
-    for _ in range(10):
-        try:
-            fresh = [p for p in root.children(recursive=True) if p.pid not in victims]
-        except psutil.Error:
-            break
-        if not fresh:
-            break
-        for p in fresh:
-            victims[p.pid] = p
-            _kill(p)
-    _kill(root)
-    psutil.wait_procs(list(victims.values()) + [root], timeout=5)
-
-
-def _kill(proc):
-    try:
-        proc.kill()
-    except psutil.Error:
-        pass
 
 
 def run_cmd(command, verbose=False, error_print=None, cwd=None):
@@ -323,47 +287,12 @@ def list_session_files(root):
     return sorted(out)
 
 
-class Turn:
-    """One prompt. cancel() makes it stale: its edits and commands are refused, its asks end at once."""
-
+class Turn(driver_kit.Turn):
     def __init__(self, n, coder):
-        self.n, self.coder = n, coder
+        super().__init__(n)
+        self.coder = coder
         self.shell_allowed = False
-        self.finished = threading.Event()
         self.last_error = None
-        self.asks = {}                     # ask id -> {"ev": Event, "allow": bool}
-        self._cancel = threading.Event()
-        self._lock = threading.Lock()
-        self._procs = []
-
-    def cancelled(self):
-        return self._cancel.is_set()
-
-    def cancel(self, wait=False):
-        with self._lock:
-            self._cancel.set()
-            procs, self._procs = self._procs, []
-            boxes = list(self.asks.values())
-        for box in boxes:
-            box["ev"].set()
-        threads = [threading.Thread(target=kill_tree, args=(p.pid,), daemon=True) for p in procs]
-        for th in threads:
-            th.start()
-        if wait:
-            for th in threads:
-                th.join(10)
-
-    def track(self, proc):
-        with self._lock:
-            if self.cancelled():
-                return False
-            self._procs.append(proc)
-            return True
-
-    def untrack(self, proc):
-        with self._lock:
-            if proc in self._procs:
-                self._procs.remove(proc)
 
 
 class DriverIO(InputOutput):
@@ -538,8 +467,6 @@ class Agent:
             self.models[DEFAULT_MODEL.split("/", 1)[-1]] = DEFAULT_MODEL
         self.model_value = next(iter(self.models))
         self.effort = "medium"
-        self.turns = []
-        self.mu = threading.Lock()
         self.io = DriverIO(self)
         self.coder = self.new_coder(self.build_model())
 
@@ -581,37 +508,13 @@ class Agent:
             coder = self.coder = self.new_coder(coder.main_model, history=coder.done_messages)
         turn = Turn(n, coder)
         coder.acp_turn = turn
-        with self.mu:
-            self.turns.append(turn)
         threading.Thread(target=self.run, args=(turn, clean(text)), daemon=True).start()
 
-    def cancel(self, n):
-        for turn in self.turns:
-            if turn.n == n:
-                turn.cancel()
-
-    def answer(self, aid, allow):
-        for turn in self.turns:
-            box = turn.asks.get(aid)
-            if box:
-                box["allow"] = allow
-                box["ev"].set()
-
     def ask(self, question, subject, turn):
-        """Block the turn's worker until the client answers. A cancel ends the wait with a denial."""
-        if turn is None or turn.cancelled():
+        if turn is None:
             return False
         shell = question.lower().startswith("run shell")
-        aid = "ask-" + uuid.uuid4().hex[:12]
-        box = turn.asks[aid] = {"ev": threading.Event(), "allow": False}
-        if turn.cancelled():
-            turn.asks.pop(aid, None)
-            return False
-        send({"t": "ask", "turn": turn.n, "ask": aid, "title": question if not subject else f"{question}\n{subject}",
-              "kind": "execute" if shell else "edit"})
-        box["ev"].wait()
-        turn.asks.pop(aid, None)
-        allowed = box["allow"] and not turn.cancelled()
+        allowed = turn.ask(question if not subject else f"{question}\n{subject}", "execute" if shell else "edit")
         if shell:
             turn.shell_allowed = allowed
         return allowed
@@ -629,8 +532,6 @@ class Agent:
             # collector finalized it inside a later request, it could wait on the connection pool lock
             # that the same thread already holds, and hang. So collect here, on the turn's own thread.
             gc.collect()
-            with self.mu:
-                self.turns = [t for t in self.turns if not t.finished.is_set()]
 
     def run_turn(self, turn, text):
         coder = turn.coder
@@ -677,43 +578,7 @@ class Agent:
             if text:
                 send({"t": kind, "turn": turn.n, "text": text})
 
-    def shutdown(self):
-        for turn in list(self.turns):
-            turn.cancel(wait=True)   # stops every command this driver started
-
-
-def main():
-    gc.disable()   # see Agent.run: a cancelled model stream must not be finalized inside a later request
-    agent = None
-    why = "end of stdin"
-    for raw in sys.stdin.buffer:
-        try:
-            msg = json.loads(raw.decode("utf-8", "replace"))
-        except ValueError:
-            continue
-        t = msg.get("t")
-        if t == "start":
-            agent = Agent(msg.get("cwd") or os.getcwd())
-            send(agent.capabilities())
-        elif t == "stop":
-            why = "stop message"
-            break
-        elif agent is not None:
-            if t == "prompt":
-                agent.prompt(msg["turn"], msg.get("text", ""))
-            elif t == "answer":
-                agent.answer(msg.get("ask"), bool(msg.get("allow")))
-            elif t == "cancel":
-                agent.cancel(msg.get("turn"))
-            elif t == "set_option":
-                agent.set_option(msg.get("id"), msg.get("value"))
-    sys.stderr.write(f"driver: main loop ended: {why}\n")
-    sys.stderr.flush()
-    if agent is not None:
-        agent.shutdown()
-    _OUT.flush()
-    os._exit(0)
-
 
 if __name__ == "__main__":
-    main()
+    gc.disable()   # see Agent.run: a cancelled model stream must not be finalized inside a later request
+    driver_kit.serve(Agent)
