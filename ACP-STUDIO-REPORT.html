@@ -1,0 +1,157 @@
+<title>ACP Studio Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column, a status table per agent, commands as copyable blocks. */
+:root{--bg:#f2f4f7;--panel:#ffffff;--fg:#17202e;--mute:#5a6678;--line:#dde2ea;--accent:#2456d6;--accent-soft:#e6edfc;--ok:#1d7a46;--ok-soft:#e3f4ea;--warn:#a35a00;--warn-soft:#fbf0dc;--bad:#b3261e;--bad-soft:#fbe7e5;--code:#eaeef4;
+--sans:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111722;--panel:#18202d;--fg:#e7ecf4;--mute:#97a3b6;--line:#2a3547;--accent:#7ea2ff;--accent-soft:#1c2a4a;--ok:#5fd08d;--ok-soft:#163324;--warn:#f0b35a;--warn-soft:#3a2b12;--bad:#ff8a80;--bad-soft:#3d1c1a;--code:#0f1520;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111722;--panel:#18202d;--fg:#e7ecf4;--mute:#97a3b6;--line:#2a3547;--accent:#7ea2ff;--accent-soft:#1c2a4a;--ok:#5fd08d;--ok-soft:#163324;--warn:#f0b35a;--warn-soft:#3a2b12;--bad:#ff8a80;--bad-soft:#3d1c1a;--code:#0f1520;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--sans);padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:900px;margin:0 auto;display:grid;gap:36px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin:0 0 10px;font-weight:600;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:20px;margin:0 0 12px;font-weight:600;text-wrap:balance}
+h3{font-size:14px;margin:0 0 4px;font-weight:600}
+p{margin:0 0 10px;max-width:68ch}
+.lead{font-size:17px;color:var(--mute);max-width:62ch}
+.eyebrow{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+section{min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.cmd{position:relative;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px 74px 10px 12px;font:13px/1.5 var(--mono);overflow-x:auto;white-space:pre;margin:8px 0}
+.cmd button{position:absolute;right:8px;top:8px;font:500 12px var(--sans);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:3px 9px;cursor:pointer}
+.cmd button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.grid>*{min-width:0}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 12px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--mute);background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td.n{font-weight:600;white-space:nowrap}
+.pill{display:inline-block;font:500 12px var(--mono);padding:1px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.pill.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.pill.info{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.stat{display:flex;flex-wrap:wrap;gap:10px 22px}
+.stat div{min-width:0}.stat b{font:600 22px var(--mono);display:block;font-variant-numeric:tabular-nums}.stat span{font-size:12px;color:var(--mute)}
+ul{margin:6px 0 0;padding-left:20px}li{margin:3px 0;max-width:70ch}
+code{font:13px var(--mono);background:var(--code);padding:1px 5px;border-radius:4px}
+.flow{display:grid;gap:8px}
+.flow .row{display:grid;grid-template-columns:70px 1fr;gap:12px;align-items:start;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.flow .row>*{min-width:0}
+.foot{color:var(--mute);font-size:13px}
+@media (max-width:520px){.flow .row{grid-template-columns:1fr}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">ACP research lab · overnight build</div>
+  <h1>Type any agent's command, get an ACP chat</h1>
+  <p class="lead">ACP Studio takes an agent command, builds the adapter that fits it, writes the Potato Workspace definition, and opens a chat window with model switching, tool cards, permissions and cancel wherever the agent supports them.</p>
+  <div class="panel stat">
+    <div><b>5 of 11</b><span>installed agents have a chat adapter (gemini is refused by the account, kimi needs login)</span></div>
+    <div><b>59</b><span>local checks passing, none with a model cost</span></div>
+    <div><b>0.4 s</b><span>cancel time, qodercli through the shim</span></div>
+    <div><b>1 file</b><span>dist/acp_adapter.pyz, pinned by SHA-256</span></div>
+  </div>
+</header>
+
+<section>
+  <h2>Use it</h2>
+  <p>Start the chat window, type the command on the left, press Create, then Open chat. The same pipeline runs from the command line.</p>
+  <div class="cmd" data-copy>python acp_studio.py<button type="button">Copy</button></div>
+  <div class="cmd" data-copy>python acp_any.py "kimi" --name kimi<button type="button">Copy</button></div>
+  <div class="cmd" data-copy>python acp_any.py "C:\path\agent.exe" --name agent --probe<button type="button">Copy</button></div>
+  <p class="foot"><code>--probe</code> lets the tool run the CLI once or twice to learn its flags. It uses your login, so it is off by default. <code>--text</code> forces a plain "command plus prompt" adapter when the help shows no headless mode.</p>
+</section>
+
+<section>
+  <h2>How the level is chosen</h2>
+  <div class="flow">
+    <div class="row"><span class="pill ok">L0</span><div><h3>Native ACP</h3>The agent already speaks ACP (<code>acp</code>, <code>--acp</code> or a sibling <code>-acp</code> program). Its own initialize reply is checked, then it runs behind the shared core, which fixes one answer per prompt, cancel and error mapping. Python console scripts that crash on Windows pipes start through a thread-based pipe launcher.</div></div>
+    <div class="row"><span class="pill info">L2</span><div><h3>Definition</h3>A CLI with a headless or JSON mode. The probe reads the help, finds the print, format and resume flags, runs the CLI up to twice with a nonce prompt, infers the JSON rules, and adds a model option from the CLI's own model list.</div></div>
+    <div class="row"><span class="pill warn">L3</span><div><h3>Plain text</h3>Only with <code>--text</code>. Text and cancel; no tool cards, permissions or usage.</div></div>
+    <div class="row"><span class="pill bad">L5</span><div><h3>Terminal only</h3>No ACP and no headless flag. A chat is not possible without a full terminal emulator, so the tool says so and writes a terminal-only Potato definition instead of a misleading adapter.</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>The agents on this PC</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Agent</th><th>Level</th><th>What was checked</th></tr></thead>
+    <tbody>
+      <tr><td class="n">opencode</td><td><span class="pill ok">L0</span></td><td>Real turn: tool card, 39 slash commands, context ring, thoughts, 448 model choices. Session restored after the adapter was restarted (code word recalled).</td></tr>
+      <tr><td class="n">kilo</td><td><span class="pill ok">L0</span></td><td>Handshake and options: about 450 models, effort and five modes. No prompt run.</td></tr>
+      <tr><td class="n">kimi</td><td><span class="pill ok">L0</span></td><td>Handshake works. A prompt returns "Authentication required"; the window shows the sign-in command (<code>kimi login</code>). Needed a fix: Windows gave <code>kimi.EXE</code>, which kimi rejects.</td></tr>
+      <tr><td class="n">gemini</td><td><span class="pill warn">L0</span></td><td>Handshake works. Google refuses this account at session start; the message reaches the window.</td></tr>
+      <tr><td class="n">qodercli</td><td><span class="pill info">L2</span></td><td>Written by the probe: print mode, stream-json, resume, 15 models. Text, memory, tool card, cancel (0.4 s) and model switch pass. Print mode cannot ask permissions, so writes are denied.</td></tr>
+      <tr><td class="n">codex, claude</td><td><span class="pill warn">bridge</span></td><td>No ACP of their own. The tool names the known bridge to install (<code>codex-acp</code>, <code>claude-agent-acp</code>). Not installed here, not installed for you.</td></tr>
+      <tr><td class="n">cursor-agent, pi</td><td><span class="pill info">probe</span></td><td><code>--print</code> found by the static scan. The live probe was not run, to avoid spending your credits.</td></tr>
+      <tr><td class="n">freebuff, copilot</td><td><span class="pill bad">L5</span></td><td>No headless mode. freebuff is a full-screen terminal app that needs terminal emulation.</td></tr>
+    </tbody></table></div>
+</section>
+
+<section>
+  <h2>What makes it feel native in Potato Workspace</h2>
+  <p>This follows what the app's ACP client reads, from its source.</p>
+  <div class="grid">
+    <div class="panel"><h3>Model, mode, effort</h3>The app reads only <code>configOptions</code>. Native <code>models</code> and <code>modes</code> are republished as options, and changes call the right native method.</div>
+    <div class="panel"><h3>Identity and sign-in</h3>The native initialize reply is saved and returned, so the app sees the real name, version and login method.</div>
+    <div class="panel"><h3>Updates</h3>Slash commands, plan, mode and option changes, session title, context usage, thoughts, and tool cards with diffs.</div>
+    <div class="panel"><h3>Resume</h3>The adapter uses the agent's own session id, so <code>session/load</code> restores it and "Open in terminal" works. An unknown id gets the error the app expects, and it starts fresh.</div>
+    <div class="panel"><h3>Definition</h3><code>dist/&lt;name&gt;.agent.toml</code> has <code>[agent]</code>, <code>[acp]</code> and a SHA-256 pin. The adapter build is deterministic, so the pin stays valid.</div>
+    <div class="panel"><h3>Safety</h3>The chat server accepts local requests only, refuses foreign Host and Origin headers, and never enables a permission-bypass flag.</div>
+  </div>
+</section>
+
+<section>
+  <h2>Checks that ran</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Suite</th><th>Result</th><th>Covers</th></tr></thead>
+    <tbody>
+      <tr><td class="n">check_studio</td><td><span class="pill ok">19 / 19</span></td><td>Open, model switch, streaming, memory, permission allow and reject, error turn, busy refusal, cancel, attachment, close.</td></tr>
+      <tr><td class="n">check_edges</td><td><span class="pill ok">8 / 8</span></td><td>CJK and emoji, 300 KB prompt, adapter killed mid-turn, failed session start, two chats, foreign origin.</td></tr>
+      <tr><td class="n">check_probe</td><td><span class="pill ok">14 / 14</span></td><td>Fake CLIs: JSON rules, model list, TUI stopped in 0.8 s, silent CLI, signed out, secret masked, at most two model calls.</td></tr>
+      <tr><td class="n">check_echo</td><td><span class="pill ok">11 / 11</span></td><td>Core regression after the changes.</td></tr>
+      <tr><td class="n">check_qodercli</td><td><span class="pill ok">5 / 5</span></td><td>Real CLI: text, memory, tool card, cancel, clean stdout.</td></tr>
+      <tr><td class="n">acp_any --self-test</td><td><span class="pill ok">2 / 2</span></td><td>Native fake agent (L0) and plain CLI (L3), each with a round trip.</td></tr>
+    </tbody></table></div>
+</section>
+
+<section>
+  <h2>Not done</h2>
+  <ul>
+    <li>Agents that skip permission asks (gptme) still skip them. The core cannot add a prompt the agent never sends.</li>
+    <li>Print-mode CLIs deny writes instead of asking. A bridge would need the CLI's interactive or remote mode.</li>
+    <li>Images, audio, steering and async-task panels are not forwarded. File attachments become text links.</li>
+    <li>The Potato definition follows the documented schema but was not loaded into the app. There is no Rust port yet.</li>
+    <li>freebuff and copilot need a terminal emulator (a screen-reading L4) to get a chat.</li>
+    <li>Nothing is committed. Earlier test runs overwrote <code>stress-results.oi.txt</code> and <code>gen/gptme.report.json</code>; git has the originals.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Where things are</h2>
+  <div class="grid">
+    <div class="panel"><h3>Product</h3><code>acp_studio.py</code>, <code>studio/index.html</code>, <code>acp_any.py</code>, <code>acp_pack.py</code>, <code>acp_client.py</code></div>
+    <div class="panel"><h3>Probe</h3><code>probe_cli.py</code>, <code>probe_options.py</code>, <code>fakes/fake_cli.py</code></div>
+    <div class="panel"><h3>Core</h3><code>core/acp_core.py</code>, <code>drivers/acp_client_driver.py</code>, <code>launch_native_pair.py</code></div>
+    <div class="panel"><h3>Output</h3><code>gen/*.acp.json</code>, <code>dist/*.agent.toml</code>, <code>dist/acp_adapter.pyz</code></div>
+  </div>
+  <p class="foot" style="margin-top:12px">The full write-up is in LAB-REPORT.md, sections 4.4 to 4.5.</p>
+</section>
+</div>
+
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(box){
+  var btn=box.querySelector('button');
+  btn.addEventListener('click',function(){
+    var text=box.firstChild.textContent;
+    function done(){btn.textContent='Copied';setTimeout(function(){btn.textContent='Copy'},1500)}
+    function fallback(){var r=document.createRange();r.selectNodeContents(box.firstChild);var s=getSelection();s.removeAllRanges();s.addRange(r)}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,fallback)}else{fallback()}
+  });
+});
+</script>

@@ -1,0 +1,4 @@
+config dir: D:/pm-research/acp-lab/login-isolation/homes/account-a
+account: fake-account-A (fake)
+token: FAKE-T... (fake, truncated)
+sibling dirs visible to agent: account-b

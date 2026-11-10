@@ -1,0 +1,35 @@
+# Made by acp_pack.py for 'qodercli' (ACP level L2). Copy to <app data>/agents/qodercli.toml and approve it.
+# Copy dist/acp_adapter.pyz to {adapters}/acp-any/ (and the files listed under 'Companion files' next to it).
+schema_version = 1
+
+[agent]
+id = "qodercli"
+label = "qodercli"
+icon = "QO"
+description = "qodercli as a chat over ACP, through acp-any (L2)."
+allow_interpreter = true
+experimental = true
+
+[binary]
+names = ["qodercli"]
+
+[tui]
+argv = []
+
+[acp]
+command = "python"
+args = ["{adapters}/acp-any/acp_adapter.pyz", "shim", "{adapters}/qodercli/qodercli.toml"]
+env_allow = []
+pin_policy = "enforce"
+
+[acp.env]
+PYTHONUTF8 = "1"
+
+[acp.mcp_config]
+mode = "agent_default"
+
+[[acp.pins]]
+package = "acp-any"
+version = "0.1.0"
+entry = "{adapters}/acp-any/acp_adapter.pyz"
+sha256 = "6db6e0accca0056c9f693c94967098f0e7f6971a4a1cb159b0529a9c36701ead"

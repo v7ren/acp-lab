@@ -1,0 +1,13 @@
+{
+  "name": "freebuff",
+  "level": "L5",
+  "command": null,
+  "env": {},
+  "notes": {
+    "L0": "no ACP hint in the help text and no <agent>-acp executable",
+    "L2": "no definition and no --generator",
+    "L5": "no native ACP, no definition, and no headless flag in the help: the agent can only be used through its own screen. Use --text if it really takes `<command> <prompt>` and prints the answer."
+  },
+  "limits": "Terminal only: no way to drive this agent without a screen. Run it in a terminal pane; there is no chat adapter.",
+  "agent_exe": "C:\\Users\\Ren-pc\\AppData\\Roaming\\npm\\freebuff.cmd"
+}

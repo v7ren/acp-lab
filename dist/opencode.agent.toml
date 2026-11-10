@@ -1,0 +1,35 @@
+# Made by acp_pack.py for 'opencode' (ACP level L0). Copy to <app data>/agents/opencode.toml and approve it.
+# Copy dist/acp_adapter.pyz to {adapters}/acp-any/ (and the files listed under 'Companion files' next to it).
+schema_version = 1
+
+[agent]
+id = "opencode"
+label = "OpenCode"
+icon = "OP"
+description = "opencode as a chat over ACP, through acp-any (L0)."
+allow_interpreter = true
+experimental = true
+
+[binary]
+names = ["opencode"]
+
+[tui]
+argv = []
+
+[acp]
+command = "python"
+args = ["{adapters}/acp-any/acp_adapter.pyz", "native", "--init-file", "{adapters}/opencode/init.json", "--name", "opencode", "--", "opencode", "acp"]
+env_allow = []
+pin_policy = "enforce"
+
+[acp.env]
+PYTHONUTF8 = "1"
+
+[acp.mcp_config]
+mode = "agent_default"
+
+[[acp.pins]]
+package = "acp-any"
+version = "0.1.0"
+entry = "{adapters}/acp-any/acp_adapter.pyz"
+sha256 = "ea8ebac8943e9ef5fe8e359aecab56d7feca8e0116168c620c1ff194c1afa360"

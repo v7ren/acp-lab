@@ -1,0 +1,19 @@
+{
+  "name": "toyscript",
+  "level": "L3",
+  "command": [
+    "C:\\Program Files\\Python314\\python.exe",
+    "D:\\pm-research\\acp-lab\\acp_shim.py",
+    "D:\\pm-research\\acp-lab\\gen\\toyscript.plain.toml"
+  ],
+  "env": {
+    "PYTHONUTF8": "1",
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "notes": {
+    "L0": "no ACP hint in the help text and no <agent>-acp executable",
+    "L2": "no definition and no --generator",
+    "L3": "minimal definition gen/toyscript.plain.toml: `<command> <prompt>` WARNING: no headless flag in the help; it may start an interactive UI. Run with --roundtrip to check, or --probe"
+  },
+  "limits": "Text and cancel only. No permission asks, diffs, usage or tool cards. One process per turn."
+}

@@ -131,10 +131,10 @@ def run_turn(sid, rid, text):
             continue
         if not isinstance(ev, dict):
             continue
-        rule = next((r for r in SHIM["rule"] if all(ev.get(k) == v for k, v in r["when"].items())), None)
+        rule = next((r for r in SHIM["rule"] if all(path_get(ev, k) == v for k, v in r["when"].items())), None)
         if rule is None:
             continue
-        out = {k: ev.get(v) for k, v in rule.items() if k not in ("when", "emit", "answer_yes", "answer_no")}
+        out = {k: path_get(ev, v) for k, v in rule.items() if k not in ("when", "emit", "answer_yes", "answer_no")}
         kind = rule["emit"]
         if kind == "session_id":
             s["agent"] = out["id"]
@@ -175,6 +175,21 @@ def run_turn(sid, rid, text):
         reply(rid, error={"code": -32603, "message": "agent exited without done"})
     else:
         reply(rid, {"stopReason": stop})
+
+
+def path_get(ev, key):
+    """ev[key], or when key is not a top-level field a dotted path such as message.content.0.text."""
+    if key in ev:
+        return ev[key]
+    cur = ev
+    for part in str(key).split("."):
+        if isinstance(cur, dict):
+            cur = cur.get(part)
+        elif isinstance(cur, list) and part.lstrip("-").isdigit() and -len(cur) <= int(part) < len(cur):
+            cur = cur[int(part)]
+        else:
+            return None
+    return cur
 
 
 def fill(template, cwd, sid, prompt=None):

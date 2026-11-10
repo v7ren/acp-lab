@@ -1,0 +1,13 @@
+[agent]
+id = "kimi"
+label = "kimi (plain text, made by acp_any)"
+
+[shim]
+driver = "text"
+argv = ["C:/Users/Ren-pc/.local/bin/kimi.EXE"]
+prompt_args = ["{prompt}"]
+permission = "none"
+
+[shim.env]
+PYTHONUNBUFFERED = "1"
+PYTHONUTF8 = "1"

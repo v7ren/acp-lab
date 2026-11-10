@@ -1,0 +1,13 @@
+[agent]
+id = "toyplain"
+label = "toyplain (plain text, made by acp_any)"
+
+[shim]
+driver = "text"
+argv = ["C:/Program Files/Python314/python.exe", "D:/pm-research/acp-lab/toy_agent.py", "talk", "--say"]
+prompt_args = ["{prompt}"]
+permission = "none"
+
+[shim.env]
+PYTHONUNBUFFERED = "1"
+PYTHONUTF8 = "1"

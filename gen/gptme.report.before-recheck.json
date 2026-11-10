@@ -1,0 +1,73 @@
+{
+  "definition": "D:\\pm-research\\acp-lab\\gen\\gptme.toml",
+  "cli": "D:/pm-research/acp-lab/gptme-env/venv/Scripts/gptme.exe",
+  "mock": true,
+  "driver": "text",
+  "full_run": true,
+  "permission": "none",
+  "init": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": false
+    },
+    "_meta": {
+      "permission": "none"
+    }
+  },
+  "counts": {
+    "PASS": 4,
+    "FAIL": 1,
+    "NOT CLAIMED": 3,
+    "NOT TESTED": 0
+  },
+  "probes": [
+    {
+      "name": "text",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None",
+      "output_tail": "\ufffdP Using model: local/mock                                                      \r\n\ufffdP Using logdir:                                                                \r\n  ~\\AppData\\Local\\gptme\\gptme\\logs\\2026-11-04-laughing-sad-penguin             \r\n\ufffdP Using workspace: D:\\pm-research\\acp-lab\\gen\\work-gptme                       \r\nSkipped 5 hidden system messages (/log --hidden to show)\r\nUser: Reply with exactly one word: pineapple\r\nAssistant: Thinking...\r                                                                               \rAssistant: \r\npineapple                                                                               \r\r\nGoodbye! (resume with: gptme --name 2026-11-04-laughing-sad-penguin)\r\n"
+    },
+    {
+      "name": "resume",
+      "status": "PASS",
+      "detail": "stop=end_turn err=None text='\ufffdP Using model: local/mock                                  '",
+      "output_tail": "\ufffdP Using model: local/mock                                                      \r\n\ufffdP Using logdir:                                                                \r\n  ~\\AppData\\Local\\gptme\\gptme\\logs\\2026-11-04-laughing-sad-penguin             \r\n\ufffdP Using workspace: D:\\pm-research\\acp-lab\\gen\\work-gptme                       \r\nUser: Reply with exactly one word: pineapple\r\nAssistant: pineapple\r\n\r\nGoodbye! (resume with: gptme --name 2026-11-04-laughing-sad-penguin)\r\n"
+    },
+    {
+      "name": "tool_call",
+      "status": "NOT CLAIMED",
+      "detail": "no tool rule or text_rule in the definition",
+      "output_tail": ""
+    },
+    {
+      "name": "option model",
+      "status": "PASS",
+      "detail": "values=['local/mock'] every turn ended",
+      "output_tail": ""
+    },
+    {
+      "name": "permission allow",
+      "status": "NOT CLAIMED",
+      "detail": "permission is 'none', not 'ask'",
+      "output_tail": ""
+    },
+    {
+      "name": "permission deny",
+      "status": "NOT CLAIMED",
+      "detail": "permission is 'none', not 'ask'",
+      "output_tail": ""
+    },
+    {
+      "name": "cancel",
+      "status": "PASS",
+      "detail": "stop=cancelled pids=[133076, 106664, 112388, 153736] all gone",
+      "output_tail": ""
+    },
+    {
+      "name": "failure",
+      "status": "FAIL",
+      "detail": "stop=end_turn error=''",
+      "output_tail": "Local\\\\gptme\\\\gptme\\\\logs\\\\2026-11-04-laughing-sad-penguin             \\r\\n\\ufffdP Using workspace: D:\\\\pm-research\\\\acp-lab\\\\gen\\\\work-gptme                       \\r\\nUser: Reply with exactly one word: pineapple\\r\\nAssistant: pineapple\\r\\n\\r\\nGoodbye! (resume with: gptme --name 2026-11-04-laughing-sad-penguin)\\r\\n' rc 1\n[shim] agent pid 53988\n[shim] agent stdout tail: '\\\\AppData\\\\Local\\\\gptme\\\\gptme\\\\logs\\\\2026-11-04-laughing-sad-penguin             \\r\\n\\ufffdP Using workspace: D:\\\\pm-research\\\\acp-lab\\\\gen\\\\work-gptme                       \\r\\nUser: Reply with exactly one word: pineapple\\r\\nAssistant: pineapple\\r\\n\\r\\nGoodbye! (resume with: gptme --name 2026-11-04-laughing-sad-penguin)\\r\\n' rc 1\n[shim] agent pid 133076\n[shim] kill tree 133076\n[shim] agent stdout tail: '\\\\AppData\\\\Local\\\\gptme\\\\gptme\\\\logs\\\\2026-11-04-laughing-sad-penguin             \\r\\n\\ufffdP Using workspace: D:\\\\pm-research\\\\acp-lab\\\\gen\\\\work-gptme                       \\r\\nUser: Reply with exactly one word: pineapple\\r\\nAssistant: pineapple\\r\\n\\r\\nGoodbye! (resume with: gptme --name 2026-11-04-laughing-sad-penguin)\\r\\n' rc 1\n[shim] agent pid 141004\n[shim] agent stdout tail: '\\\\AppData\\\\Local\\\\gptme\\\\gptme\\\\logs\\\\2026-11-04-laughing-sad-penguin             \\r\\n\\ufffdP Using workspace: D:\\\\pm-research\\\\acp-lab\\\\gen\\\\work-gptme                       \\r\\nUser: Reply with exactly one word: pineapple\\r\\nAssistant: pineapple\\r\\n\\r\\nGoodbye! (resume with: gptme --name 2026-11-04-laughing-sad-penguin)\\r\\n' rc 1"
+    }
+  ]
+}

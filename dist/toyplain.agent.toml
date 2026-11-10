@@ -1,0 +1,35 @@
+# Made by acp_pack.py for 'toyplain' (ACP level L3). Copy to <app data>/agents/toyplain.toml and approve it.
+# Copy dist/acp_adapter.pyz to {adapters}/acp-any/ (and the files listed under 'Companion files' next to it).
+schema_version = 1
+
+[agent]
+id = "toyplain"
+label = "toyplain"
+icon = "TO"
+description = "toyplain as a chat over ACP, through acp-any (L3)."
+allow_interpreter = true
+experimental = true
+
+[binary]
+names = ["python"]
+
+[tui]
+argv = []
+
+[acp]
+command = "python"
+args = ["{adapters}/acp-any/acp_adapter.pyz", "shim", "{adapters}/toyplain/toyplain.plain.toml"]
+env_allow = []
+pin_policy = "enforce"
+
+[acp.env]
+PYTHONUTF8 = "1"
+
+[acp.mcp_config]
+mode = "agent_default"
+
+[[acp.pins]]
+package = "acp-any"
+version = "0.1.0"
+entry = "{adapters}/acp-any/acp_adapter.pyz"
+sha256 = "9ed686df6e3fa80e950436ff05b88794ffcc84f9e7b2a8bb592417e77a0d1812"

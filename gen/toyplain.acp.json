@@ -1,0 +1,20 @@
+{
+  "name": "toyplain",
+  "level": "L3",
+  "command": [
+    "C:\\Program Files\\Python314\\python.exe",
+    "D:\\pm-research\\acp-lab\\acp_shim.py",
+    "D:\\pm-research\\acp-lab\\gen\\toyplain.plain.toml"
+  ],
+  "env": {
+    "PYTHONUTF8": "1",
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "notes": {
+    "L0": "no ACP hint in the help text and no <agent>-acp executable",
+    "L2": "no definition and no --generator",
+    "L3": "minimal definition gen/toyplain.plain.toml: `<command> <prompt>`"
+  },
+  "limits": "Text and cancel only. No permission asks, diffs, usage or tool cards. One process per turn.",
+  "agent_exe": "C:\\Program Files\\Python314\\python.exe"
+}

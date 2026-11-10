@@ -1,0 +1,1 @@
+FAIL: CLAUDE_CONFIG_DIR not set

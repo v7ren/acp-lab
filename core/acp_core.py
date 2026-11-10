@@ -80,7 +80,7 @@ class Turn:
 
 
 class Session:
-    def __init__(self, server, sid, cwd, argv):
+    def __init__(self, server, sid, cwd, argv, resume=None):
         self.server, self.sid, self.cwd = server, sid, cwd
         self.lock = threading.RLock()      # one lock for updates and replies, so no update follows a reply
         self.turn = None                   # the prompt the client is waiting on
@@ -93,7 +93,7 @@ class Session:
         self.proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None,
                                      creationflags=NO_WINDOW, start_new_session=(sys.platform != "win32"))
         threading.Thread(target=self._read, daemon=True).start()
-        self.to_driver({"t": "start", "cwd": cwd})
+        self.to_driver({"t": "start", "cwd": cwd, "resume": resume})
         end = time.monotonic() + DRIVER_START_SECONDS
         while not self.ready.wait(0.2):
             if time.monotonic() > end:
@@ -168,6 +168,9 @@ class Session:
             self.caps = msg
             self.ready.set()
             return
+        if t in ("commands", "plan", "mode", "title", "config"):
+            self.session_level(t, msg)
+            return
         turn = self.turns.get(msg.get("turn"))
         if turn is None:
             return
@@ -186,6 +189,34 @@ class Session:
             self.tool_event(turn, t, msg)
         elif t == "ask":
             self.ask(turn, msg)
+
+    def session_level(self, t, msg):
+        """Updates the agent sends outside a turn (slash commands, plan, mode, title, option values)."""
+        with self.lock:
+            if t == "commands":
+                cmds = []
+                for c in msg.get("commands") or []:
+                    if isinstance(c, dict) and c.get("name"):
+                        item = {"name": str(c["name"]), "description": str(c.get("description") or "")}
+                        if c.get("hint"):
+                            item["input"] = {"hint": str(c["hint"])}
+                        cmds.append(item)
+                upd = {"sessionUpdate": "available_commands_update", "availableCommands": cmds}
+            elif t == "plan":
+                ents = [{"content": str(e.get("content", "")), "priority": e.get("priority") or "medium",
+                         "status": e.get("status") or "pending"} for e in msg.get("entries") or [] if isinstance(e, dict)]
+                upd = {"sessionUpdate": "plan", "entries": ents}
+            elif t == "mode":
+                upd = {"sessionUpdate": "current_mode_update", "currentModeId": str(msg.get("id"))}
+                if "mode" in self.options:
+                    self.options["mode"]["current"] = msg.get("id")
+            elif t == "title":
+                upd = {"sessionUpdate": "session_info_update", "title": str(msg.get("title") or "")}
+            else:                                   # config: an option value changed on the agent's side
+                if msg.get("id") in self.options:
+                    self.options[msg["id"]]["current"] = msg.get("value")
+                upd = {"sessionUpdate": "config_option_update", "configOptions": self.config_options()}
+            send({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": self.sid, "update": upd}})
 
     def finish(self, turn, msg):
         with self.lock:
@@ -309,8 +340,9 @@ class Session:
 
 
 class Server:
-    def __init__(self, argv, name, title):
+    def __init__(self, argv, name, title, init_info=None):
         self.argv, self.name, self.title = argv, name, title
+        self.init_info = init_info or {}
         self.sessions = {}
         self.lock = threading.Lock()
         self.pending = {}          # request id -> callback(reply)
@@ -350,14 +382,39 @@ class Server:
 
     def dispatch(self, method, params, rid):
         if method == "initialize":
+            info = self.init_info or {}
+            ai = info.get("agentInfo") or {}
             return {"protocolVersion": PROTOCOL_VERSION,
-                    "agentCapabilities": {"loadSession": False,
+                    "agentCapabilities": {"loadSession": bool((info.get("agentCapabilities") or {}).get("loadSession")),
+                                          "sessionCapabilities": ({"resume": {}, "close": {}} if (info.get("agentCapabilities") or {}).get("loadSession") else {"close": {}}),
                                           "promptCapabilities": {"image": False, "audio": False,
                                                                  "embeddedContext": False}},
-                    "authMethods": [], "agentInfo": {"name": self.name, "title": self.title, "version": "0"}}
+                    "authMethods": info.get("authMethods") or [],
+                    "agentInfo": {"name": ai.get("name") or self.name, "title": ai.get("title") or ai.get("name") or self.title,
+                                  "version": str(ai.get("version") or "0")}}
+        if method in ("session/load", "session/resume"):
+            want = params.get("sessionId")
+            if not want or want in self.sessions:
+                raise RpcError(-32602, "unknown session")
+            try:
+                sess = Session(self, want, params.get("cwd") or os.getcwd(), self.argv, resume=want)
+            except RpcError:
+                raise RpcError(-32602, "unknown session: the agent could not restore it")
+            if sess.caps.get("session_id") != want:
+                sess.stop()
+                raise RpcError(-32602, "unknown session")
+            self.sessions[want] = sess
+            return {"configOptions": sess.config_options()}
+        if method == "session/close":
+            sess = self.sessions.pop(params.get("sessionId"), None)
+            if sess is not None:
+                sess.stop()
+            return {}
         if method == "session/new":
             sid = uuid.uuid4().hex
             sess = Session(self, sid, params.get("cwd") or os.getcwd(), self.argv)
+            sid = str(sess.caps.get("session_id") or sid)     # a native agent's own id lets the session be restored later
+            sess.sid = sid
             self.sessions[sid] = sess
             return {"sessionId": sid, "configOptions": sess.config_options(),
                     "_meta": {"driver": {k: v for k, v in sess.caps.items() if k not in ("t", "options")}}}
@@ -386,8 +443,8 @@ class Server:
             th.join()
 
 
-def serve(argv, name="acp-agent", title="Agent"):
-    server = Server(argv, name, title)
+def serve(argv, name="acp-agent", title="Agent", init_info=None):
+    server = Server(argv, name, title, init_info)
     try:
         for raw in sys.stdin.buffer:
             line = raw.decode("utf-8", errors="replace").strip()

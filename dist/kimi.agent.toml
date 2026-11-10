@@ -1,0 +1,35 @@
+# Made by acp_pack.py for 'kimi' (ACP level L0). Copy to <app data>/agents/kimi.toml and approve it.
+# Copy dist/acp_adapter.pyz to {adapters}/acp-any/ (and the files listed under 'Companion files' next to it).
+schema_version = 1
+
+[agent]
+id = "kimi"
+label = "Kimi Code CLI"
+icon = "KI"
+description = "kimi as a chat over ACP, through acp-any (L0)."
+allow_interpreter = true
+experimental = true
+
+[binary]
+names = ["kimi"]
+
+[tui]
+argv = []
+
+[acp]
+command = "python"
+args = ["{adapters}/acp-any/acp_adapter.pyz", "native", "--init-file", "{adapters}/kimi/init.json", "--name", "kimi", "--", "kimi", "acp"]
+env_allow = []
+pin_policy = "enforce"
+
+[acp.env]
+PYTHONUTF8 = "1"
+
+[acp.mcp_config]
+mode = "agent_default"
+
+[[acp.pins]]
+package = "acp-any"
+version = "0.1.0"
+entry = "{adapters}/acp-any/acp_adapter.pyz"
+sha256 = "ba4b55663ef8084051d9e0863550f03a32d207c205a6d723118f796e899c78c5"

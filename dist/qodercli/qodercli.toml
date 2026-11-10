@@ -1,0 +1,57 @@
+[agent]
+id = "qodercli"
+label = "qodercli (written by probe_cli)"
+
+[shim]
+driver = "rule"
+argv = ["C:/Users/Ren-pc/.qoder/bin/qodercli//qodercli.exe", "--print", "-o", "stream-json"]
+prompt_args = ["{prompt}"]
+resume_args = ["-r", "{session}"]
+permission = "none"
+# options: model (15)
+# headless: --print
+# format: None
+# resume flag seen: -r (untested)
+# permission flags in help (none enabled): --allowed-tools, --dangerously-skip-permissions, --permission-mode
+
+[shim.env]
+PYTHONUTF8 = "1"
+
+[[shim.rule]]
+when = {"type" = "system", "subtype" = "init"}
+emit = "session_id"
+id = "session_id"
+
+[[shim.rule]]
+when = {"type" = "assistant", "message.content.0.type" = "text"}
+emit = "text"
+text = "message.content.0.text"
+
+[[shim.rule]]
+when = {"type" = "assistant", "message.content.0.type" = "tool_use"}
+emit = "tool_start"
+id = "message.content.0.id"
+name = "message.content.0.name"
+input = "message.content.0.input"
+
+[[shim.rule]]
+when = {"type" = "user", "message.content.0.type" = "tool_result"}
+emit = "tool_end"
+id = "message.content.0.tool_use_id"
+output = "message.content.0.content"
+
+[[shim.rule]]
+when = {"type" = "result"}
+emit = "done"
+
+[[shim.option]]
+id = "model"
+name = "Model"
+category = "model"
+values = ["default", "Auto", "Ultimate", "Fast", "Efficient", "Sonus", "Cantus", "Qwen3.8-Max", "Qwen3.8-Flash", "Kimi-K3.1-Pro", "Kimi-K2.8-Preview", "GLM-5.3", "GLM-5.3-Flash", "DeepSeek-V4-Pro", "DeepSeek-Flash", "MiniMax-M3.1-Flash"]
+default = "default"
+skip = "default"
+args = ["--model", "{value}"]
+
+[[shim.fail_rule]]
+match = '^\{"type":"result".*"is_error":true'

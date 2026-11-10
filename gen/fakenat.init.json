@@ -1,0 +1,9 @@
+{
+  "protocolVersion": 1,
+  "agentCapabilities": {
+    "loadSession": false
+  },
+  "_meta": {
+    "permission": "ask"
+  }
+}

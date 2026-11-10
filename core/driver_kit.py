@@ -123,6 +123,9 @@ class Turn:
         return box["allow"] and not self.cancelled()
 
 
+START = {}
+
+
 def serve(factory):
     agent, why = None, "end of stdin"
     for raw in sys.stdin.buffer:
@@ -132,6 +135,7 @@ def serve(factory):
             continue
         t = msg.get("t")
         if t == "start":
+            START.update(msg)
             agent = factory(msg.get("cwd") or os.getcwd())
             send(agent.capabilities())
         elif t == "stop":

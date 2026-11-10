@@ -1,0 +1,13 @@
+[agent]
+id = "freebuff"
+label = "freebuff (plain text, made by acp_any)"
+
+[shim]
+driver = "text"
+argv = ["C:/Users/Ren-pc/AppData/Roaming/npm/freebuff.cmd"]
+prompt_args = ["{prompt}"]
+permission = "none"
+
+[shim.env]
+PYTHONUNBUFFERED = "1"
+PYTHONUTF8 = "1"
