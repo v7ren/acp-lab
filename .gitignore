@@ -17,3 +17,5 @@ gen/s_*
 gen/*.probe.json
 login-isolation/homes/
 *.pyc
+
+.aider*
